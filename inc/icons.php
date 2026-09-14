@@ -332,7 +332,7 @@ function seahivez_get_allowed_toy_icons() {
 		'swimming'       => __( 'Swimming', 'seahivez-theme' ),
 		'food'           => __( 'Food', 'seahivez-theme' ),
 		'drinks'         => __( 'Drinks', 'seahivez-theme' ),
-		'children-menu'  => __( "Children's Menu", 'seahivez-theme' ),
+		'children-menu'  => __( "Children's Drinks", 'seahivez-theme' ),
 		'cleaning'       => __( 'Final Cleaning', 'seahivez-theme' ),
 		'insurance'      => __( 'Insurance', 'seahivez-theme' ),
 	);

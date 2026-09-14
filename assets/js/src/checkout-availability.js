@@ -1,5 +1,5 @@
 /**
- * Checkout date/availability against Google Calendar.
+ * Checkout month availability calendar against Google Calendar.
  */
 
 /**
@@ -35,6 +35,71 @@ function formatDisplayDate( date ) {
 }
 
 /**
+ * @param {number} year
+ * @param {number} month
+ * @returns {string}
+ */
+function formatMonthLabel( year, month ) {
+	const parsed = new Date( Date.UTC( year, month - 1, 1, 12 ) );
+
+	return parsed.toLocaleDateString( 'en-GB', {
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'UTC',
+	} );
+}
+
+/**
+ * @param {string} date
+ * @returns {{ year: number, month: number, day: number } | null}
+ */
+function parseIsoDate( date ) {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec( date );
+
+	if ( ! match ) {
+		return null;
+	}
+
+	return {
+		year: Number( match[1] ),
+		month: Number( match[2] ),
+		day: Number( match[3] ),
+	};
+}
+
+/**
+ * Monday-based weekday for the first of a month. 0 = Monday.
+ *
+ * @param {number} year
+ * @param {number} month
+ * @returns {number}
+ */
+function mondayOffset( year, month ) {
+	const weekday = new Date( Date.UTC( year, month - 1, 1, 12 ) ).getUTCDay();
+
+	return ( weekday + 6 ) % 7;
+}
+
+/**
+ * @param {number} year
+ * @param {number} month
+ * @returns {number}
+ */
+function daysInMonth( year, month ) {
+	return new Date( Date.UTC( year, month, 0, 12 ) ).getUTCDate();
+}
+
+/**
+ * @param {number} year
+ * @param {number} month
+ * @param {number} day
+ * @returns {string}
+ */
+function toIsoDate( year, month, day ) {
+	return `${ year }-${ String( month ).padStart( 2, '0' ) }-${ String( day ).padStart( 2, '0' ) }`;
+}
+
+/**
  * Initialize checkout availability UI.
  */
 export function initCheckoutAvailability() {
@@ -50,11 +115,16 @@ export function initCheckoutAvailability() {
 	const slotList = root.querySelector( '[data-availability-slot-list]' );
 	const loading = root.querySelector( '[data-availability-loading]' );
 	const errorBox = root.querySelector( '[data-availability-error]' );
-	const empty = root.querySelector( '[data-availability-empty]' );
+	const calendar = root.querySelector( '[data-availability-calendar]' );
+	const grid = root.querySelector( '[data-calendar-grid]' );
+	const monthLabel = root.querySelector( '[data-calendar-month-label]' );
+	const prevBtn = root.querySelector( '[data-calendar-prev]' );
+	const nextBtn = root.querySelector( '[data-calendar-next]' );
+	const retryBtn = root.querySelector( '[data-calendar-retry]' );
 	const form = document.querySelector( '[data-checkout-form]' );
 	const submit = document.querySelector( '[data-checkout-submit]' );
 
-	if ( ! ( dateInput instanceof HTMLInputElement ) || ! ( slotInput instanceof HTMLInputElement ) || ! ( slotList instanceof HTMLElement ) ) {
+	if ( ! ( dateInput instanceof HTMLInputElement ) || ! ( slotInput instanceof HTMLInputElement ) || ! ( slotList instanceof HTMLElement ) || ! ( grid instanceof HTMLElement ) || ! ( calendar instanceof HTMLElement ) ) {
 		return;
 	}
 
@@ -62,25 +132,46 @@ export function initCheckoutAvailability() {
 	const i18n = asRecord( checkout.i18n );
 	const labels = {
 		checking: String( i18n.checking || 'Checking availability...' ),
-		error: String( i18n.error || 'We couldn\'t verify availability right now. Please try again or contact us.' ),
+		error: String( i18n.error || 'Availability temporarily unavailable. Please try again or contact us.' ),
 		available: String( i18n.available || 'Available' ),
 		unavailable: String( i18n.unavailable || 'Unavailable' ),
 		unavailableDay: String( i18n.unavailableDay || 'Unavailable for this date' ),
 		dateUnset: String( i18n.dateUnset || 'Date: not selected yet' ),
 		timeUnset: String( i18n.timeUnset || 'Time: not selected yet' ),
 		chooseTime: String( i18n.chooseTime || 'Please choose an available time.' ),
+		chooseDate: String( i18n.chooseDate || 'Please choose an available date.' ),
+		justBooked: String( i18n.justBooked || 'Sorry, this date or time was just booked. Please select another available option.' ),
 	};
 
 	const packageKey = root.dataset.package || String( checkout.package || '' );
-	const restUrl = String( checkout.availabilityUrl || '' );
+	const restUrl = String( checkout.availabilityMonthUrl || '' );
 	const nonce = String( checkout.restNonce || '' );
+	const minDate = root.dataset.minDate || String( checkout.minDate || '' );
+	const minParts = parseIsoDate( minDate ) || parseIsoDate( new Date().toISOString().slice( 0, 10 ) );
+	const slotDefs = Object.values( asRecord( checkout.slots ) ).map( ( value ) => {
+		const slot = asRecord( value );
+
+		return {
+			id: String( slot.id || '' ),
+			key: String( slot.key || slot.id || '' ),
+			start: String( slot.start || '' ),
+			end: String( slot.end || '' ),
+		};
+	} ).filter( ( slot ) => slot.id && slot.start && slot.end );
 
 	/** @type {AbortController | null} */
 	let controller = null;
-	/** @type {Record<string, { start: string, end: string, available: boolean }> | null} */
-	let currentSlots = null;
-	let currentDate = '';
-	let verified = false;
+	/** @type {Record<string, { status: string, past: boolean, slots: Record<string, boolean> }>} */
+	let monthDays = {};
+	let monthReady = false;
+	let viewYear = minParts.year;
+	let viewMonth = minParts.month;
+	const selectedParts = parseIsoDate( dateInput.value );
+
+	if ( selectedParts ) {
+		viewYear = selectedParts.year;
+		viewMonth = selectedParts.month;
+	}
 
 	const setHidden = ( node, hidden ) => {
 		if ( node instanceof HTMLElement ) {
@@ -107,21 +198,48 @@ export function initCheckoutAvailability() {
 	const slotTimeLabel = ( slot ) => `${ slot.start }–${ slot.end }`;
 
 	const selectedSlotAvailable = () => {
-		if ( ! verified || ! currentSlots || ! slotInput.value ) {
+		if ( ! monthReady || ! dateInput.value || ! slotInput.value ) {
 			return false;
 		}
 
-		return Boolean( currentSlots[ slotInput.value ]?.available );
+		const day = monthDays[ dateInput.value ];
+
+		if ( ! day || day.past || day.status === 'unavailable' ) {
+			return false;
+		}
+
+		const def = slotDefs.find( ( slot ) => slot.id === slotInput.value );
+
+		return Boolean( def && day.slots[ def.key ] );
 	};
 
 	const syncSubmit = () => {
 		setSubmitEnabled( selectedSlotAvailable() );
 	};
 
-	const renderSlots = ( slots ) => {
+	const dayIsSelectable = ( iso ) => {
+		const day = monthDays[ iso ];
+
+		return Boolean( day && ! day.past && ( day.status === 'available' || day.status === 'partial' ) );
+	};
+
+	const renderSlots = ( iso ) => {
 		slotList.replaceChildren();
-		const entries = Object.entries( slots );
-		const availableIds = entries.filter( ( [ , slot ] ) => slot.available ).map( ( [ id ] ) => id );
+		const day = monthDays[ iso ];
+
+		if ( ! day || ! dayIsSelectable( iso ) ) {
+			slotInput.value = '';
+			setHidden( slotsWrap, true );
+			updateSummary( dayIsSelectable( iso ) ? iso : '', '' );
+			syncSubmit();
+			return;
+		}
+
+		const entries = slotDefs.map( ( def ) => ( {
+			...def,
+			available: Boolean( day.slots[ def.key ] ),
+		} ) );
+		const availableIds = entries.filter( ( slot ) => slot.available ).map( ( slot ) => slot.id );
 		let selected = slotInput.value;
 
 		if ( selected && ! availableIds.includes( selected ) ) {
@@ -134,33 +252,32 @@ export function initCheckoutAvailability() {
 
 		slotInput.value = selected;
 
-		entries.forEach( ( [ id, slot ] ) => {
-			const isAvailable = Boolean( slot.available );
+		entries.forEach( ( slot ) => {
+			const isAvailable = slot.available;
 			const label = document.createElement( 'label' );
 			label.className = 'checkout-slot';
 			label.classList.toggle( 'is-available', isAvailable );
 			label.classList.toggle( 'is-unavailable', ! isAvailable );
-			label.classList.toggle( 'is-selected', selected === id && isAvailable );
+			label.classList.toggle( 'is-selected', selected === slot.id && isAvailable );
 
 			const input = document.createElement( 'input' );
 			input.className = 'checkout-slot__input';
 			input.type = 'radio';
 			input.name = 'checkout_slot_choice';
-			input.value = id;
-			input.checked = selected === id && isAvailable;
+			input.value = slot.id;
+			input.checked = selected === slot.id && isAvailable;
 			input.disabled = ! isAvailable;
-			input.required = isAvailable;
 
 			input.addEventListener( 'change', () => {
 				if ( ! isAvailable ) {
 					return;
 				}
 
-				slotInput.value = id;
+				slotInput.value = slot.id;
 				slotList.querySelectorAll( '.checkout-slot' ).forEach( ( item ) => {
 					item.classList.toggle( 'is-selected', item === label );
 				} );
-				updateSummary( currentDate, slotTimeLabel( slot ) );
+				updateSummary( iso, slotTimeLabel( slot ) );
 				syncSubmit();
 			} );
 
@@ -172,53 +289,144 @@ export function initCheckoutAvailability() {
 			status.className = 'checkout-slot__status';
 			status.textContent = isAvailable
 				? labels.available
-				: ( id === 'full_day' ? labels.unavailableDay : labels.unavailable );
+				: ( slot.id === 'full_day' ? labels.unavailableDay : labels.unavailable );
 
 			label.append( input, time, status );
 			slotList.append( label );
 		} );
 
-		if ( selected && slots[ selected ]?.available ) {
-			updateSummary( currentDate, slotTimeLabel( slots[ selected ] ) );
+		if ( selected ) {
+			const selectedSlot = entries.find( ( slot ) => slot.id === selected );
+			updateSummary( iso, selectedSlot ? slotTimeLabel( selectedSlot ) : '' );
 		} else {
-			updateSummary( currentDate, '' );
+			updateSummary( iso, '' );
 		}
 
 		setHidden( slotsWrap, entries.length === 0 );
 		syncSubmit();
 	};
 
-	const checkAvailability = async ( date ) => {
-		verified = false;
-		currentSlots = null;
-		currentDate = date;
-		slotInput.value = '';
-		setSubmitEnabled( false );
-		updateSummary( date, '' );
-		setHidden( empty, true );
-		setHidden( errorBox, true );
-		setHidden( slotsWrap, true );
-		slotList.replaceChildren();
-
-		if ( ! date ) {
-			setHidden( loading, true );
-			setHidden( empty, false );
+	const selectDate = ( iso ) => {
+		if ( ! dayIsSelectable( iso ) ) {
 			return;
 		}
 
+		dateInput.value = iso;
+		renderSlots( iso );
+		grid.querySelectorAll( '[data-calendar-day]' ).forEach( ( node ) => {
+			node.classList.toggle( 'is-selected', node.getAttribute( 'data-calendar-day' ) === iso );
+			node.setAttribute( 'aria-pressed', node.getAttribute( 'data-calendar-day' ) === iso ? 'true' : 'false' );
+		} );
+	};
+
+	const renderGrid = () => {
+		grid.replaceChildren();
+
+		if ( monthLabel instanceof HTMLElement ) {
+			monthLabel.textContent = formatMonthLabel( viewYear, viewMonth );
+		}
+
+		const offset = mondayOffset( viewYear, viewMonth );
+		const count = daysInMonth( viewYear, viewMonth );
+
+		for ( let i = 0; i < offset; i += 1 ) {
+			const empty = document.createElement( 'div' );
+			empty.className = 'checkout-calendar__day is-empty';
+			empty.setAttribute( 'aria-hidden', 'true' );
+			grid.append( empty );
+		}
+
+		for ( let day = 1; day <= count; day += 1 ) {
+			const iso = toIsoDate( viewYear, viewMonth, day );
+			const info = monthDays[ iso ];
+			const status = info?.status || 'unavailable';
+			const past = Boolean( info?.past ) || ( minDate && iso < minDate );
+			const selectable = monthReady && ! past && ( status === 'available' || status === 'partial' );
+			const button = document.createElement( 'button' );
+
+			button.type = 'button';
+			button.className = 'checkout-calendar__day';
+			button.dataset.calendarDay = iso;
+			button.textContent = '';
+
+			const num = document.createElement( 'span' );
+			num.className = 'checkout-calendar__num';
+			num.textContent = String( day );
+			button.append( num );
+
+			if ( past || ! monthReady ) {
+				button.classList.add( past ? 'is-past' : 'is-unavailable' );
+			} else {
+				button.classList.add( `is-${ status }` );
+			}
+
+			if ( selectable ) {
+				const dot = document.createElement( 'span' );
+				dot.className = `checkout-calendar__dot checkout-calendar__dot--${ status }`;
+				dot.setAttribute( 'aria-hidden', 'true' );
+				button.append( dot );
+			}
+
+			button.disabled = ! selectable;
+			button.setAttribute( 'aria-pressed', dateInput.value === iso ? 'true' : 'false' );
+			button.setAttribute( 'aria-label', `${ formatDisplayDate( iso ) }, ${ status }` );
+
+			if ( dateInput.value === iso ) {
+				button.classList.add( 'is-selected' );
+			}
+
+			if ( selectable ) {
+				button.addEventListener( 'click', () => {
+					selectDate( iso );
+				} );
+			}
+
+			grid.append( button );
+		}
+
+		if ( prevBtn instanceof HTMLButtonElement && minParts ) {
+			prevBtn.disabled = viewYear < minParts.year || ( viewYear === minParts.year && viewMonth <= minParts.month );
+		}
+	};
+
+	const setLoading = ( isLoading ) => {
+		calendar.classList.toggle( 'is-loading', isLoading );
+		setHidden( loading, ! isLoading );
+
+		if ( nextBtn instanceof HTMLButtonElement ) {
+			nextBtn.disabled = isLoading;
+		}
+
+		if ( prevBtn instanceof HTMLButtonElement && ! isLoading && minParts ) {
+			prevBtn.disabled = viewYear < minParts.year || ( viewYear === minParts.year && viewMonth <= minParts.month );
+		} else if ( prevBtn instanceof HTMLButtonElement && isLoading ) {
+			prevBtn.disabled = true;
+		}
+	};
+
+	const loadMonth = async () => {
+		monthReady = false;
+		monthDays = {};
+		setSubmitEnabled( false );
+		setHidden( errorBox, true );
+		setHidden( slotsWrap, true );
+		slotList.replaceChildren();
+		setLoading( true );
+		renderGrid();
+
 		if ( ! restUrl || ! packageKey ) {
-			setHidden( loading, true );
+			setLoading( false );
 			setHidden( errorBox, false );
 			return;
 		}
 
 		controller?.abort();
 		controller = new AbortController();
-		setHidden( loading, false );
 
 		const url = new URL( restUrl, window.location.origin );
-		url.searchParams.set( 'date', date );
 		url.searchParams.set( 'package', packageKey );
+		url.searchParams.set( 'year', String( viewYear ) );
+		url.searchParams.set( 'month', String( viewMonth ) );
 
 		try {
 			const response = await fetch( url.toString(), {
@@ -234,38 +442,84 @@ export function initCheckoutAvailability() {
 				throw new Error( 'availability_failed' );
 			}
 
-			const slots = asRecord( payload.slots );
-			/** @type {Record<string, { start: string, end: string, available: boolean }>} */
+			const days = asRecord( payload.days );
+			/** @type {Record<string, { status: string, past: boolean, slots: Record<string, boolean> }>} */
 			const normalized = {};
 
-			Object.entries( slots ).forEach( ( [ id, value ] ) => {
-				const slot = asRecord( value );
-				normalized[ id ] = {
-					start: String( slot.start || '' ),
-					end: String( slot.end || '' ),
-					available: Boolean( slot.available ),
+			Object.entries( days ).forEach( ( [ iso, value ] ) => {
+				const day = asRecord( value );
+				const slots = asRecord( day.slots );
+				/** @type {Record<string, boolean>} */
+				const slotMap = {};
+
+				Object.entries( slots ).forEach( ( [ key, available ] ) => {
+					slotMap[ key ] = Boolean( available );
+				} );
+
+				normalized[ iso ] = {
+					status: String( day.status || 'unavailable' ),
+					past: Boolean( day.past ),
+					slots: slotMap,
 				};
 			} );
 
-			currentSlots = normalized;
-			verified = true;
-			setHidden( loading, true );
-			renderSlots( normalized );
+			monthDays = normalized;
+			monthReady = true;
+			setLoading( false );
+			renderGrid();
+
+			if ( dateInput.value && dayIsSelectable( dateInput.value ) ) {
+				selectDate( dateInput.value );
+			} else {
+				if ( dateInput.value && ! dayIsSelectable( dateInput.value ) ) {
+					dateInput.value = '';
+					slotInput.value = '';
+				}
+
+				updateSummary( dateInput.value, '' );
+				setHidden( slotsWrap, true );
+				syncSubmit();
+			}
 		} catch ( error ) {
 			if ( error instanceof DOMException && error.name === 'AbortError' ) {
 				return;
 			}
 
-			verified = false;
-			currentSlots = null;
-			setHidden( loading, true );
+			monthReady = false;
+			monthDays = {};
+			setLoading( false );
 			setHidden( errorBox, false );
+			renderGrid();
 			setSubmitEnabled( false );
 		}
 	};
 
-	dateInput.addEventListener( 'change', () => {
-		checkAvailability( dateInput.value );
+	const shiftMonth = ( delta ) => {
+		viewMonth += delta;
+
+		if ( viewMonth < 1 ) {
+			viewMonth = 12;
+			viewYear -= 1;
+		}
+
+		if ( viewMonth > 12 ) {
+			viewMonth = 1;
+			viewYear += 1;
+		}
+
+		loadMonth();
+	};
+
+	prevBtn?.addEventListener( 'click', () => {
+		shiftMonth( -1 );
+	} );
+
+	nextBtn?.addEventListener( 'click', () => {
+		shiftMonth( 1 );
+	} );
+
+	retryBtn?.addEventListener( 'click', () => {
+		loadMonth();
 	} );
 
 	form?.addEventListener( 'submit', ( event ) => {
@@ -275,13 +529,15 @@ export function initCheckoutAvailability() {
 
 		event.preventDefault();
 
-		if ( ! dateInput.value ) {
-			dateInput.reportValidity();
+		if ( ! monthReady ) {
+			setHidden( errorBox, false );
 			return;
 		}
 
-		if ( ! verified ) {
-			errorBox instanceof HTMLElement && ( errorBox.hidden = false );
+		if ( ! dateInput.value || ! dayIsSelectable( dateInput.value ) ) {
+			dateInput.setCustomValidity( labels.chooseDate );
+			dateInput.reportValidity();
+			dateInput.setCustomValidity( '' );
 			return;
 		}
 
@@ -290,10 +546,5 @@ export function initCheckoutAvailability() {
 		dateInput.setCustomValidity( '' );
 	} );
 
-	if ( dateInput.value ) {
-		checkAvailability( dateInput.value );
-	} else {
-		setHidden( empty, false );
-		setSubmitEnabled( false );
-	}
+	loadMonth();
 }

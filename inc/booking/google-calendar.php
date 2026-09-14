@@ -46,6 +46,21 @@ class SeaHivez_Google_Calendar_Service {
 			return new WP_Error( 'invalid_date', __( 'Invalid date.', 'seahivez-theme' ) );
 		}
 
+		return $this->list_events_for_range( $start, $end );
+	}
+
+	/**
+	 * List events that overlap a half-open local datetime range.
+	 *
+	 * @param DateTimeInterface $start Inclusive start.
+	 * @param DateTimeInterface $end   Exclusive end.
+	 * @return array<int, array<string, mixed>>|WP_Error
+	 */
+	public function list_events_for_range( $start, $end ) {
+		if ( ! $start instanceof DateTimeInterface || ! $end instanceof DateTimeInterface || $end <= $start ) {
+			return new WP_Error( 'invalid_date', __( 'Invalid date.', 'seahivez-theme' ) );
+		}
+
 		return $this->list_events(
 			array(
 				'timeMin'      => $this->format_api_time( $start ),

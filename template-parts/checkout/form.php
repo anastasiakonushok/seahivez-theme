@@ -29,9 +29,9 @@ $booking = ! empty( $args['booking'] ) && is_array( $args['booking'] ) ? $args['
 			} elseif ( 'prepare' === $args['error'] ) {
 				esc_html_e( 'Your charter selection could not be updated. Please return to the homepage and click Book now again.', 'seahivez-theme' );
 			} elseif ( 'unavailable' === $args['error'] ) {
-				esc_html_e( 'Sorry, this time has just been booked. Please choose another available time.', 'seahivez-theme' );
+				esc_html_e( 'Sorry, this date or time was just booked. Please select another available option.', 'seahivez-theme' );
 			} elseif ( 'availability' === $args['error'] ) {
-				esc_html_e( 'We couldn\'t verify availability right now. Please try again or contact us.', 'seahivez-theme' );
+				esc_html_e( 'Availability temporarily unavailable. Please try again or contact us.', 'seahivez-theme' );
 			} elseif ( 'invalid_date' === $args['error'] ) {
 				esc_html_e( 'Please choose a valid future date.', 'seahivez-theme' );
 			} elseif ( 'invalid_slot' === $args['error'] ) {

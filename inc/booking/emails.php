@@ -305,7 +305,7 @@ function seahivez_render_customer_confirmation_email_html( $payload ) {
 									echo seahivez_booking_email_row_html( __( 'Selected extras', 'seahivez-theme' ), esc_html( $extras_text ) );
 									echo seahivez_booking_email_row_html( __( 'Food', 'seahivez-theme' ), esc_html( (string) (int) ( $payload['food_quantity'] ?? 0 ) ) );
 									echo seahivez_booking_email_row_html( __( 'Drinks', 'seahivez-theme' ), esc_html( (string) (int) ( $payload['drinks_quantity'] ?? 0 ) ) );
-									echo seahivez_booking_email_row_html( __( "Children's menu", 'seahivez-theme' ), esc_html( (string) (int) ( $payload['children_quantity'] ?? 0 ) ) );
+									echo seahivez_booking_email_row_html( __( "Children's drinks", 'seahivez-theme' ), esc_html( (string) (int) ( $payload['children_quantity'] ?? 0 ) ) );
 									?>
 								</table>
 								<div style="margin:28px 0 12px;font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:<?php echo esc_attr( $sand ); ?>;font-weight:700;">

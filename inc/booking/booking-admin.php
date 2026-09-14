@@ -390,7 +390,7 @@ function seahivez_booking_render_extras_metabox( $post ) {
 
 	$rows[ __( 'Food', 'seahivez-theme' ) ]     = (string) (int) get_post_meta( $post->ID, '_seahivez_food_qty', true );
 	$rows[ __( 'Drinks', 'seahivez-theme' ) ]   = (string) (int) get_post_meta( $post->ID, '_seahivez_drinks_qty', true );
-	$rows[ __( 'Children', 'seahivez-theme' ) ] = (string) (int) get_post_meta( $post->ID, '_seahivez_children_qty', true );
+	$rows[ __( "Children's drinks", 'seahivez-theme' ) ] = (string) (int) get_post_meta( $post->ID, '_seahivez_children_qty', true );
 
 	seahivez_booking_admin_definition_list( $rows );
 }

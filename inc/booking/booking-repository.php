@@ -204,7 +204,7 @@ function seahivez_build_google_calendar_event( $reference, $customer, $booking, 
 		__( 'Drinks', 'seahivez-theme' ) . ':',
 		(string) $quantities['drinks'],
 		'',
-		__( 'Children', 'seahivez-theme' ) . ':',
+		__( "Children's drinks", 'seahivez-theme' ) . ':',
 		(string) $quantities['children'],
 		'',
 		__( 'Charter total', 'seahivez-theme' ) . ':',
@@ -438,6 +438,8 @@ function seahivez_create_booking_with_calendar( $customer, $booking, $slot, $opt
 			$html_link = (string) $patched['htmlLink'];
 		}
 	}
+
+	seahivez_invalidate_month_availability_cache( (string) ( $customer['date'] ?? '' ) );
 
 	seahivez_log_booking_info(
 		'Booking calendar sync result.',

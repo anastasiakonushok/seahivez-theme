@@ -267,6 +267,114 @@ if ( false === $overlap ) {
 	echo "FAIL  Full Day should not overlap Sunset on the 18:00 boundary\n";
 }
 
+$day_status_cases = array(
+	'Day status: 11:00–12:00' => array(
+		'blocks' => array( seahivez_test_block( '2026-09-20 11:00', '2026-09-20 12:00' ) ),
+		'expect' => array(
+			'full-day' => array( 'status' => 'unavailable', 'slots' => array( 'full_day' => false ) ),
+			'half-day' => array(
+				'status' => 'partial',
+				'slots'  => array(
+					'morning'   => false,
+					'afternoon' => true,
+				),
+			),
+			'sunset'   => array( 'status' => 'available', 'slots' => array( 'sunset' => true ) ),
+		),
+	),
+	'Day status: 16:00–17:00' => array(
+		'blocks' => array( seahivez_test_block( '2026-09-20 16:00', '2026-09-20 17:00' ) ),
+		'expect' => array(
+			'full-day' => array( 'status' => 'unavailable', 'slots' => array( 'full_day' => false ) ),
+			'half-day' => array(
+				'status' => 'partial',
+				'slots'  => array(
+					'morning'   => true,
+					'afternoon' => false,
+				),
+			),
+			'sunset'   => array( 'status' => 'available', 'slots' => array( 'sunset' => true ) ),
+		),
+	),
+	'Day status: 18:30–19:00' => array(
+		'blocks' => array( seahivez_test_block( '2026-09-20 18:30', '2026-09-20 19:00' ) ),
+		'expect' => array(
+			'full-day' => array( 'status' => 'unavailable', 'slots' => array( 'full_day' => false ) ),
+			'half-day' => array(
+				'status' => 'partial',
+				'slots'  => array(
+					'morning'   => true,
+					'afternoon' => false,
+				),
+			),
+			'sunset'   => array( 'status' => 'unavailable', 'slots' => array( 'sunset' => false ) ),
+		),
+	),
+	'Day status: exclusive Full Day' => array(
+		'blocks' => array( seahivez_test_block( '2026-09-20 10:00', '2026-09-20 18:00', true ) ),
+		'expect' => array(
+			'full-day' => array( 'status' => 'unavailable', 'slots' => array( 'full_day' => false ) ),
+			'half-day' => array(
+				'status' => 'unavailable',
+				'slots'  => array(
+					'morning'   => false,
+					'afternoon' => false,
+				),
+			),
+			'sunset'   => array( 'status' => 'unavailable', 'slots' => array( 'sunset' => false ) ),
+		),
+	),
+	'Day status: empty calendar' => array(
+		'blocks' => array(),
+		'expect' => array(
+			'full-day' => array( 'status' => 'available', 'slots' => array( 'full_day' => true ) ),
+			'half-day' => array(
+				'status' => 'available',
+				'slots'  => array(
+					'morning'   => true,
+					'afternoon' => true,
+				),
+			),
+			'sunset'   => array( 'status' => 'available', 'slots' => array( 'sunset' => true ) ),
+		),
+	),
+);
+
+foreach ( $day_status_cases as $name => $case ) {
+	$evaluated = seahivez_evaluate_slots_against_blocks( $date, $case['blocks'] );
+
+	foreach ( $case['expect'] as $package_key => $expected ) {
+		$actual = seahivez_format_package_day_availability( $package_key, $evaluated, false );
+		$label  = $name . ' / ' . $package_key;
+
+		if ( $actual['status'] === $expected['status'] && $actual['slots'] === $expected['slots'] ) {
+			++$pass;
+			echo "PASS  {$label} ({$actual['status']})\n";
+		} else {
+			++$fail;
+			echo "FAIL  {$label}\n";
+			echo '      status expected ' . $expected['status'] . ', got ' . $actual['status'] . "\n";
+		}
+	}
+}
+
+$past_day = seahivez_format_package_day_availability(
+	'half-day',
+	array(
+		'half_day_morning'   => true,
+		'half_day_afternoon' => true,
+	),
+	true
+);
+
+if ( 'unavailable' === $past_day['status'] && false === $past_day['slots']['morning'] && false === $past_day['slots']['afternoon'] ) {
+	++$pass;
+	echo "PASS  Past days are unavailable even if slots would otherwise be free\n";
+} else {
+	++$fail;
+	echo "FAIL  Past days must not be clickable/available\n";
+}
+
 echo "\n{$pass} passed, {$fail} failed\n";
 
 if ( $fail > 0 ) {

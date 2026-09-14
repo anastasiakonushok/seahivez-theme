@@ -1011,7 +1011,7 @@
                                     "choices": {
                                         "food": "Food",
                                         "drinks": "Drinks",
-                                        "children": "Children's Menu"
+                                        "children": "Children's Drinks"
                                     },
                                     "default_value": false,
                                     "return_format": "value",

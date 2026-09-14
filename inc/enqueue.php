@@ -87,20 +87,44 @@ function seahivez_enqueue_assets()
 				? seahivez_get_checkout_booking_package_key(is_array($checkout_booking) ? $checkout_booking : array())
 				: '';
 
+			$slot_meta = array();
+
+			if ($package_key && function_exists('seahivez_get_package_slot_ids')) {
+				foreach (seahivez_get_package_slot_ids($package_key) as $slot_id) {
+					$slot = seahivez_get_charter_slot($slot_id);
+
+					if (empty($slot)) {
+						continue;
+					}
+
+					$slot_meta[$slot_id] = array(
+						'id'    => $slot_id,
+						'key'   => (string) ($slot['form_value'] ?? $slot_id),
+						'start' => (string) ($slot['start'] ?? ''),
+						'end'   => (string) ($slot['end'] ?? ''),
+					);
+				}
+			}
+
 			$seahivez_data['checkout'] = array(
-				'availabilityUrl' => rest_url('seahivez/v1/availability'),
-				'restNonce'       => wp_create_nonce('wp_rest'),
-				'package'         => $package_key,
-				'timezone'        => function_exists('seahivez_get_booking_timezone') ? seahivez_get_booking_timezone() : 'Europe/Madrid',
-				'i18n'            => array(
+				'availabilityUrl'      => rest_url('seahivez/v1/availability'),
+				'availabilityMonthUrl' => rest_url('seahivez/v1/availability-month'),
+				'restNonce'            => wp_create_nonce('wp_rest'),
+				'package'              => $package_key,
+				'minDate'              => function_exists('seahivez_get_booking_today') ? seahivez_get_booking_today() : '',
+				'timezone'             => function_exists('seahivez_get_booking_timezone') ? seahivez_get_booking_timezone() : 'Europe/Madrid',
+				'slots'                => $slot_meta,
+				'i18n'                 => array(
 					'checking'       => __('Checking availability...', 'seahivez-theme'),
-					'error'          => __('We couldn\'t verify availability right now. Please try again or contact us.', 'seahivez-theme'),
+					'error'          => __('Availability temporarily unavailable. Please try again or contact us.', 'seahivez-theme'),
 					'available'      => __('Available', 'seahivez-theme'),
 					'unavailable'    => __('Unavailable', 'seahivez-theme'),
 					'unavailableDay' => __('Unavailable for this date', 'seahivez-theme'),
 					'dateUnset'      => __('Date: not selected yet', 'seahivez-theme'),
 					'timeUnset'      => __('Time: not selected yet', 'seahivez-theme'),
 					'chooseTime'     => __('Please choose an available time.', 'seahivez-theme'),
+					'chooseDate'     => __('Please choose an available date.', 'seahivez-theme'),
+					'justBooked'     => __('Sorry, this date or time was just booked. Please select another available option.', 'seahivez-theme'),
 				),
 			);
 		}

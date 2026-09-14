@@ -92,18 +92,18 @@ function seahivez_get_charter_food_drinks_catalog() {
 			'icon'             => 'drinks',
 			'title'            => __( 'Drinks', 'seahivez-theme' ),
 			'calculator_label' => __( 'Drinks', 'seahivez-theme' ),
-			'price'            => 20,
+			'price'            => 25,
 			'unit'             => __( 'person', 'seahivez-theme' ),
 			'description'      => __( 'Wine, beer, cava, cola, Fanta and Sprite — unlimited.', 'seahivez-theme' ),
 		),
 		array(
 			'id'               => 'children',
 			'icon'             => 'children-menu',
-			'title'            => __( "Children's Menu", 'seahivez-theme' ),
-			'calculator_label' => __( 'Children', 'seahivez-theme' ),
+			'title'            => __( "Children's Drinks", 'seahivez-theme' ),
+			'calculator_label' => __( "Children's drinks", 'seahivez-theme' ),
 			'price'            => 10,
 			'unit'             => __( 'child', 'seahivez-theme' ),
-			'description'      => '',
+			'description'      => __( 'Cola, Fanta and Sprite — unlimited.', 'seahivez-theme' ),
 		),
 	);
 }

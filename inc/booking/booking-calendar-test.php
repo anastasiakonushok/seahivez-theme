@@ -1242,7 +1242,7 @@ function seahivez_render_calendar_test_page() {
 					</p>
 					<p><?php esc_html_e( 'Route', 'seahivez-theme' ); ?>: <?php echo esc_html( $row['route'] ); ?> · <?php esc_html_e( 'Guests', 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['guests'] ); ?></p>
 					<p><?php esc_html_e( 'Extras', 'seahivez-theme' ); ?>: <?php echo esc_html( $row['extras'] ); ?></p>
-					<p><?php esc_html_e( 'Food', 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['food'] ); ?> · <?php esc_html_e( 'Drinks', 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['drinks'] ); ?> · <?php esc_html_e( 'Children', 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['children'] ); ?></p>
+					<p><?php esc_html_e( 'Food', 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['food'] ); ?> · <?php esc_html_e( 'Drinks', 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['drinks'] ); ?> · <?php esc_html_e( "Children's drinks", 'seahivez-theme' ); ?>: <?php echo esc_html( (string) $row['children'] ); ?></p>
 					<p>
 						<?php esc_html_e( 'Base', 'seahivez-theme' ); ?>: <?php echo esc_html( seahivez_format_checkout_amount( $row['base'] ) ); ?> ·
 						<?php esc_html_e( 'Route surcharge', 'seahivez-theme' ); ?>: <?php echo esc_html( seahivez_format_checkout_amount( $row['route_surcharge'] ) ); ?> ·

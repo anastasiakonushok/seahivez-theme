@@ -351,6 +351,79 @@ function seahivez_apply_past_slot_cutoff( $date, $slot_availability ) {
  * @param string $date Y-m-d.
  * @return array<int, array<string, mixed>>
  */
+/**
+ * Convert a WordPress booking into a busy block.
+ *
+ * @param int    $post_id Booking ID.
+ * @param string $date    Y-m-d charter date.
+ * @return array<string, mixed>|null
+ */
+function seahivez_local_booking_to_busy_block( $post_id, $date ) {
+	$post_id = (int) $post_id;
+	$status  = sanitize_key( (string) get_post_meta( $post_id, '_seahivez_booking_status', true ) );
+
+	if ( '' === $status ) {
+		$status = 'pending';
+	}
+
+	if ( ! in_array( $status, array( 'pending', 'confirmed' ), true ) ) {
+		return null;
+	}
+
+	$package_key = seahivez_normalize_booking_package_key( (string) get_post_meta( $post_id, '_seahivez_package_key', true ) );
+	$slot_id     = seahivez_normalize_booking_slot_id( (string) get_post_meta( $post_id, '_seahivez_slot', true ) );
+	$start_time  = (string) get_post_meta( $post_id, '_seahivez_start_time', true );
+	$end_time    = (string) get_post_meta( $post_id, '_seahivez_end_time', true );
+	$exclusive   = 'full-day' === $package_key || 'full_day' === $slot_id;
+
+	if ( $slot_id ) {
+		$slot = seahivez_get_charter_slot( $slot_id );
+
+		if ( ! empty( $slot['exclusive_day'] ) ) {
+			$exclusive = true;
+		}
+
+		if ( '' === $start_time ) {
+			$start_time = (string) ( $slot['start'] ?? '' );
+		}
+
+		if ( '' === $end_time ) {
+			$end_time = (string) ( $slot['end'] ?? '' );
+		}
+	}
+
+	$start = $start_time ? seahivez_booking_datetime( $date, $start_time ) : null;
+	$end   = $end_time ? seahivez_booking_datetime( $date, $end_time ) : null;
+
+	if ( ! $start || ! $end ) {
+		$tz        = seahivez_get_booking_datetimezone();
+		$day_start = DateTimeImmutable::createFromFormat( '!Y-m-d', $date, $tz );
+		$start     = $day_start;
+		$end       = $day_start ? $day_start->modify( '+1 day' ) : null;
+		$exclusive = true;
+	}
+
+	if ( ! $start || ! $end ) {
+		return null;
+	}
+
+	return array(
+		'start'         => $start,
+		'end'           => $end,
+		'exclusive_day' => $exclusive,
+		'all_day'       => false,
+		'source'        => 'wordpress',
+		'booking_id'    => $post_id,
+		'title'         => (string) get_post_meta( $post_id, '_seahivez_customer_name', true ),
+	);
+}
+
+/**
+ * Busy blocks from active local WordPress bookings on a date.
+ *
+ * @param string $date Y-m-d.
+ * @return array<int, array<string, mixed>>
+ */
 function seahivez_get_local_busy_blocks( $date ) {
 	$query = new WP_Query(
 		array(
@@ -369,65 +442,78 @@ function seahivez_get_local_busy_blocks( $date ) {
 	);
 
 	$blocks = array();
-	$tz     = seahivez_get_booking_datetimezone();
 
 	foreach ( $query->posts as $post ) {
-		$post_id = (int) $post->ID;
-		$status  = sanitize_key( (string) get_post_meta( $post_id, '_seahivez_booking_status', true ) );
+		$block = seahivez_local_booking_to_busy_block( (int) $post->ID, $date );
 
-		if ( '' === $status ) {
-			$status = 'pending';
+		if ( $block ) {
+			$blocks[] = $block;
 		}
+	}
 
-		if ( ! in_array( $status, array( 'pending', 'confirmed' ), true ) ) {
-			continue;
+	return $blocks;
+}
+
+/**
+ * Busy blocks from local bookings whose charter date falls in an inclusive range.
+ *
+ * @param string $start_date Y-m-d.
+ * @param string $end_date   Y-m-d inclusive.
+ * @return array<int, array<string, mixed>>
+ */
+function seahivez_get_local_busy_blocks_for_range( $start_date, $end_date ) {
+	$query = new WP_Query(
+		array(
+			'post_type'              => 'seahivez_booking',
+			'post_status'            => array( 'private', 'publish', 'draft' ),
+			'posts_per_page'         => 200,
+			'no_found_rows'          => true,
+			'update_post_term_cache' => false,
+			'meta_query'             => array(
+				array(
+					'key'     => '_seahivez_charter_date',
+					'value'   => array( $start_date, $end_date ),
+					'compare' => 'BETWEEN',
+				),
+			),
+		)
+	);
+
+	$blocks = array();
+
+	foreach ( $query->posts as $post ) {
+		$date  = (string) get_post_meta( (int) $post->ID, '_seahivez_charter_date', true );
+		$block = seahivez_local_booking_to_busy_block( (int) $post->ID, $date );
+
+		if ( $block ) {
+			$blocks[] = $block;
 		}
+	}
 
-		$package_key = seahivez_normalize_booking_package_key( (string) get_post_meta( $post_id, '_seahivez_package_key', true ) );
-		$slot_id     = seahivez_normalize_booking_slot_id( (string) get_post_meta( $post_id, '_seahivez_slot', true ) );
-		$start_time  = (string) get_post_meta( $post_id, '_seahivez_start_time', true );
-		$end_time    = (string) get_post_meta( $post_id, '_seahivez_end_time', true );
-		$exclusive   = 'full-day' === $package_key || 'full_day' === $slot_id;
+	return $blocks;
+}
 
-		if ( $slot_id ) {
-			$slot = seahivez_get_charter_slot( $slot_id );
+/**
+ * Busy blocks from Google Calendar for a date.
+ *
+ * @param string $date Y-m-d.
+ * @return array<int, array<string, mixed>>|WP_Error
+ */
+/**
+ * Convert Google events into busy blocks.
+ *
+ * @param array<int, array<string, mixed>> $events Google events.
+ * @return array<int, array<string, mixed>>
+ */
+function seahivez_google_events_to_busy_blocks( $events ) {
+	$blocks = array();
 
-			if ( ! empty( $slot['exclusive_day'] ) ) {
-				$exclusive = true;
-			}
+	foreach ( $events as $event ) {
+		$block = seahivez_google_event_to_busy_block( $event );
 
-			if ( '' === $start_time ) {
-				$start_time = (string) ( $slot['start'] ?? '' );
-			}
-
-			if ( '' === $end_time ) {
-				$end_time = (string) ( $slot['end'] ?? '' );
-			}
+		if ( $block ) {
+			$blocks[] = $block;
 		}
-
-		$start = $start_time ? seahivez_booking_datetime( $date, $start_time ) : null;
-		$end   = $end_time ? seahivez_booking_datetime( $date, $end_time ) : null;
-
-		if ( ! $start || ! $end ) {
-			$day_start = DateTimeImmutable::createFromFormat( '!Y-m-d', $date, $tz );
-			$start     = $day_start;
-			$end       = $day_start ? $day_start->modify( '+1 day' ) : null;
-			$exclusive = true;
-		}
-
-		if ( ! $start || ! $end ) {
-			continue;
-		}
-
-		$blocks[] = array(
-			'start'         => $start,
-			'end'           => $end,
-			'exclusive_day' => $exclusive,
-			'all_day'       => false,
-			'source'        => 'wordpress',
-			'booking_id'    => $post_id,
-			'title'         => (string) get_post_meta( $post_id, '_seahivez_customer_name', true ),
-		);
 	}
 
 	return $blocks;
@@ -446,17 +532,24 @@ function seahivez_get_google_busy_blocks( $date ) {
 		return $events;
 	}
 
-	$blocks = array();
+	return seahivez_google_events_to_busy_blocks( $events );
+}
 
-	foreach ( $events as $event ) {
-		$block = seahivez_google_event_to_busy_block( $event );
+/**
+ * Busy blocks from Google Calendar for a half-open datetime range.
+ *
+ * @param DateTimeInterface $start Inclusive start.
+ * @param DateTimeInterface $end   Exclusive end.
+ * @return array<int, array<string, mixed>>|WP_Error
+ */
+function seahivez_get_google_busy_blocks_for_range( $start, $end ) {
+	$events = seahivez_google_calendar()->list_events_for_range( $start, $end );
 
-		if ( $block ) {
-			$blocks[] = $block;
-		}
+	if ( is_wp_error( $events ) ) {
+		return $events;
 	}
 
-	return $blocks;
+	return seahivez_google_events_to_busy_blocks( $events );
 }
 
 /**
@@ -589,6 +682,165 @@ function seahivez_get_package_availability( $date, $package_key ) {
 }
 
 /**
+ * Transient TTL for monthly availability previews.
+ *
+ * @return int
+ */
+function seahivez_month_availability_cache_ttl() {
+	return 45;
+}
+
+/**
+ * Transient key for a package month preview.
+ *
+ * @param string $package_key Package key.
+ * @param int    $year        Year.
+ * @param int    $month       Month 1-12.
+ * @return string
+ */
+function seahivez_month_availability_cache_key( $package_key, $year, $month ) {
+	return 'seahivez_mavail_' . sanitize_key( $package_key ) . '_' . sprintf( '%04d%02d', (int) $year, (int) $month );
+}
+
+/**
+ * Drop cached month previews that include a charter date.
+ *
+ * @param string $date Y-m-d.
+ */
+function seahivez_invalidate_month_availability_cache( $date = '' ) {
+	if ( ! preg_match( '/^(\d{4})-(\d{2})/', (string) $date, $matches ) ) {
+		return;
+	}
+
+	foreach ( array( 'sunset', 'half-day', 'full-day' ) as $package_key ) {
+		delete_transient( seahivez_month_availability_cache_key( $package_key, (int) $matches[1], (int) $matches[2] ) );
+	}
+}
+
+/**
+ * Map slot availability onto a package day status.
+ *
+ * @param string             $package_key       Package key.
+ * @param array<string, bool> $slot_availability Slot id => available.
+ * @param bool               $past              Whether the date is before today.
+ * @return array<string, mixed>
+ */
+function seahivez_format_package_day_availability( $package_key, $slot_availability, $past = false ) {
+	$package_key = seahivez_normalize_booking_package_key( $package_key );
+	$slot_ids    = seahivez_get_package_slot_ids( $package_key );
+	$slots       = array();
+	$available   = 0;
+
+	foreach ( $slot_ids as $slot_id ) {
+		$slot = seahivez_get_charter_slot( $slot_id );
+		$key  = (string) ( $slot['form_value'] ?? $slot_id );
+		$ok   = $past ? false : ! empty( $slot_availability[ $slot_id ] );
+
+		$slots[ $key ] = $ok;
+
+		if ( $ok ) {
+			++$available;
+		}
+	}
+
+	$total  = count( $slot_ids );
+	$status = 'unavailable';
+
+	if ( ! $past && $total > 0 ) {
+		if ( $available === $total ) {
+			$status = 'available';
+		} elseif ( $available > 0 ) {
+			$status = 'partial';
+		}
+	}
+
+	return array(
+		'status' => $status,
+		'past'   => (bool) $past,
+		'slots'  => $slots,
+	);
+}
+
+/**
+ * Monthly availability for one package. One Google Calendar read for the month.
+ *
+ * @param string $package_key Package key.
+ * @param int    $year        Year.
+ * @param int    $month       Month 1-12.
+ * @return array<string, mixed>|WP_Error
+ */
+function seahivez_get_package_month_availability( $package_key, $year, $month ) {
+	$package_key = seahivez_normalize_booking_package_key( $package_key );
+	$year        = (int) $year;
+	$month       = (int) $month;
+
+	if ( '' === $package_key ) {
+		return new WP_Error( 'invalid_package', __( 'Invalid package.', 'seahivez-theme' ), array( 'status' => 400 ) );
+	}
+
+	if ( $year < 2020 || $year > 2100 || $month < 1 || $month > 12 ) {
+		return new WP_Error( 'invalid_date', __( 'Please choose a valid future date.', 'seahivez-theme' ), array( 'status' => 400 ) );
+	}
+
+	$cache_key = seahivez_month_availability_cache_key( $package_key, $year, $month );
+	$cached    = get_transient( $cache_key );
+
+	if ( is_array( $cached ) && isset( $cached['days'] ) && is_array( $cached['days'] ) ) {
+		return $cached;
+	}
+
+	$tz    = seahivez_get_booking_datetimezone();
+	$start = DateTimeImmutable::createFromFormat( '!Y-n-j', $year . '-' . $month . '-1', $tz );
+	$end   = $start ? $start->modify( 'first day of next month' ) : null;
+
+	if ( ! $start || ! $end ) {
+		return new WP_Error( 'invalid_date', __( 'Please choose a valid future date.', 'seahivez-theme' ), array( 'status' => 400 ) );
+	}
+
+	$google_blocks = seahivez_get_google_busy_blocks_for_range( $start, $end );
+
+	if ( is_wp_error( $google_blocks ) ) {
+		return $google_blocks;
+	}
+
+	$local_blocks = seahivez_get_local_busy_blocks_for_range(
+		$start->format( 'Y-m-d' ),
+		$end->modify( '-1 day' )->format( 'Y-m-d' )
+	);
+	$blocks       = array_merge( $google_blocks, $local_blocks );
+	$today        = seahivez_get_booking_today();
+	$days         = array();
+
+	for ( $cursor = $start; $cursor < $end; $cursor = $cursor->modify( '+1 day' ) ) {
+		$date = $cursor->format( 'Y-m-d' );
+		$past = $date < $today;
+
+		if ( $past ) {
+			$availability = array();
+		} else {
+			$availability = seahivez_apply_past_slot_cutoff(
+				$date,
+				seahivez_evaluate_slots_against_blocks( $date, $blocks )
+			);
+		}
+
+		$days[ $date ] = seahivez_format_package_day_availability( $package_key, $availability, $past );
+	}
+
+	$payload = array(
+		'package'  => $package_key,
+		'year'     => $year,
+		'month'    => $month,
+		'timezone' => seahivez_get_booking_timezone(),
+		'days'     => $days,
+	);
+
+	set_transient( $cache_key, $payload, seahivez_month_availability_cache_ttl() );
+
+	return $payload;
+}
+
+/**
  * Whether a specific package slot is free on a date.
  *
  * @param string $date        Y-m-d.
@@ -630,7 +882,7 @@ function seahivez_assert_slot_available( $date, $package_key, $slot_id ) {
 
 		return new WP_Error(
 			'unavailable',
-			__( 'Sorry, this time has just been booked. Please choose another available time.', 'seahivez-theme' )
+			__( 'Sorry, this date or time was just booked. Please select another available option.', 'seahivez-theme' )
 		);
 	}
 

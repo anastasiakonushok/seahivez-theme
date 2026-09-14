@@ -394,7 +394,7 @@ function seahivez_acf_get_page_section_layouts() {
 							'choices'       => array(
 								'food'     => 'Food',
 								'drinks'   => 'Drinks',
-								'children' => "Children's Menu",
+								'children' => "Children's Drinks",
 							),
 							'default_value' => '',
 							'allow_null'    => 1,

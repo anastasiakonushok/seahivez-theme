@@ -126,7 +126,12 @@ function seahivez_get_extras_food_drinks_section() {
 			),
 		),
 		'children' => array(
-			'description' => __( "A separate children's food option can be arranged on request.", 'seahivez-theme' ),
+			'description'      => __( 'Unlimited selection of:', 'seahivez-theme' ),
+			'description_list' => array(
+				__( 'Cola', 'seahivez-theme' ),
+				__( 'Fanta', 'seahivez-theme' ),
+				__( 'Sprite', 'seahivez-theme' ),
+			),
 		),
 	);
 

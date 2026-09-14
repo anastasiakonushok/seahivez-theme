@@ -2002,6 +2002,120 @@
 	.checkout-availability__heading {
 		@apply tracking-tight;
 	}
+
+	.checkout-calendar {
+		@apply relative rounded-md border border-slate-200 bg-white p-4 sm:p-5;
+	}
+
+	.checkout-calendar.is-invalid {
+		@apply border-red-300;
+	}
+
+	.checkout-calendar.is-loading .checkout-calendar__grid {
+		@apply pointer-events-none opacity-50;
+	}
+
+	.checkout-calendar__nav {
+		@apply mb-4 flex items-center justify-between gap-3;
+	}
+
+	.checkout-calendar__month {
+		@apply text-sm font-medium tracking-tight text-navy-900;
+	}
+
+	.checkout-calendar__nav-btn {
+		@apply inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-navy-900 transition-colors duration-200 hover:border-[#C7A46A] hover:bg-[#C7A46A]/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white;
+	}
+
+	.checkout-calendar__weekdays {
+		@apply mb-2 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500;
+	}
+
+	.checkout-calendar__grid {
+		@apply grid grid-cols-7 gap-1;
+	}
+
+	.checkout-calendar__day {
+		@apply relative flex min-h-[2.75rem] flex-col items-center justify-center rounded-md border border-transparent bg-white px-1 py-1.5 text-sm font-medium text-navy-900 transition-colors duration-200;
+	}
+
+	.checkout-calendar__day.is-empty {
+		@apply pointer-events-none min-h-[2.75rem] bg-transparent;
+	}
+
+	.checkout-calendar__day.is-available {
+		@apply cursor-pointer bg-white text-navy-900 hover:border-[#C7A46A]/70;
+	}
+
+	.checkout-calendar__day.is-partial {
+		@apply cursor-pointer bg-[#C7A46A]/15 text-navy-900 hover:border-[#C7A46A];
+	}
+
+	.checkout-calendar__day.is-unavailable,
+	.checkout-calendar__day.is-past {
+		@apply cursor-not-allowed bg-slate-50 text-slate-400;
+	}
+
+	.checkout-calendar__day.is-unavailable .checkout-calendar__num,
+	.checkout-calendar__day.is-past .checkout-calendar__num {
+		text-decoration: line-through;
+		text-decoration-thickness: 1px;
+	}
+
+	.checkout-calendar__day.is-selected {
+		border-color: #c7a46a;
+		background-color: rgb(199 164 106 / 0.22);
+		box-shadow: inset 0 0 0 1px #c7a46a;
+		color: #0b1f3a;
+	}
+
+	.checkout-calendar__day.is-selected .checkout-calendar__num {
+		text-decoration: none;
+	}
+
+	.checkout-calendar__num {
+		@apply leading-none;
+	}
+
+	.checkout-calendar__dot {
+		@apply mt-1 inline-block h-1.5 w-1.5 rounded-full;
+	}
+
+	.checkout-calendar__dot--available {
+		background-color: #6b8f71;
+	}
+
+	.checkout-calendar__dot--partial {
+		background-color: #c7a46a;
+	}
+
+	.checkout-calendar__dot--unavailable {
+		background-color: #cbd5e1;
+	}
+
+	.checkout-calendar__legend {
+		@apply mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600;
+	}
+
+	.checkout-calendar__legend li {
+		@apply inline-flex items-center gap-2;
+	}
+
+	.checkout-calendar__status {
+		@apply mt-3 min-h-[1.25rem];
+	}
+
+	.checkout-availability__loading {
+		@apply text-sm text-slate-600;
+	}
+
+	.checkout-availability__error {
+		@apply rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800;
+	}
+
+	.checkout-calendar__retry {
+		@apply mt-2 text-xs font-medium uppercase tracking-[0.08em] text-navy-900 underline-offset-2 hover:underline;
+	}
 }
 
 @layer utilities {
