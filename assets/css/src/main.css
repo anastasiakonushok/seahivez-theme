@@ -2048,7 +2048,28 @@
 	}
 
 	.checkout-calendar__day.is-partial {
-		@apply cursor-pointer bg-[#C7A46A]/15 text-navy-900 hover:border-[#C7A46A];
+		@apply cursor-pointer bg-white text-navy-900 hover:border-[#C7A46A];
+	}
+
+	.checkout-calendar__day.is-partial::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		background-image: linear-gradient(
+			90deg,
+			rgb(199 164 106 / 0.38) 50%,
+			transparent 50%
+		);
+	}
+
+	.checkout-calendar__day.is-partial-afternoon::before {
+		background-image: linear-gradient(
+			90deg,
+			transparent 50%,
+			rgb(199 164 106 / 0.38) 50%
+		);
 	}
 
 	.checkout-calendar__day.is-unavailable,
@@ -2064,9 +2085,12 @@
 
 	.checkout-calendar__day.is-selected {
 		border-color: #c7a46a;
-		background-color: rgb(199 164 106 / 0.22);
 		box-shadow: inset 0 0 0 1px #c7a46a;
 		color: #0b1f3a;
+	}
+
+	.checkout-calendar__day.is-available.is-selected {
+		background-color: rgb(199 164 106 / 0.22);
 	}
 
 	.checkout-calendar__day.is-selected .checkout-calendar__num {
@@ -2074,11 +2098,11 @@
 	}
 
 	.checkout-calendar__num {
-		@apply leading-none;
+		@apply relative z-[1] leading-none;
 	}
 
 	.checkout-calendar__dot {
-		@apply mt-1 inline-block h-1.5 w-1.5 rounded-full;
+		@apply relative z-[1] mt-1 inline-block h-1.5 w-1.5 rounded-full;
 	}
 
 	.checkout-calendar__dot--available {

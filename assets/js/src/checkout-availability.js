@@ -145,6 +145,7 @@ export function initCheckoutAvailability() {
 
 	const packageKey = root.dataset.package || String( checkout.package || '' );
 	const restUrl = String( checkout.availabilityMonthUrl || '' );
+	const dayRestUrl = String( checkout.availabilityUrl || '' );
 	const nonce = String( checkout.restNonce || '' );
 	const minDate = root.dataset.minDate || String( checkout.minDate || '' );
 	const minParts = parseIsoDate( minDate ) || parseIsoDate( new Date().toISOString().slice( 0, 10 ) );
@@ -317,6 +318,7 @@ export function initCheckoutAvailability() {
 			node.classList.toggle( 'is-selected', node.getAttribute( 'data-calendar-day' ) === iso );
 			node.setAttribute( 'aria-pressed', node.getAttribute( 'data-calendar-day' ) === iso ? 'true' : 'false' );
 		} );
+		refreshSelectedDay( iso );
 	};
 
 	const renderGrid = () => {
@@ -358,6 +360,16 @@ export function initCheckoutAvailability() {
 				button.classList.add( past ? 'is-past' : 'is-unavailable' );
 			} else {
 				button.classList.add( `is-${ status }` );
+
+				if ( status === 'partial' ) {
+					const slots = info?.slots || {};
+
+					if ( slots.afternoon && ! slots.morning ) {
+						button.classList.add( 'is-partial-afternoon' );
+					} else {
+						button.classList.add( 'is-partial-morning' );
+					}
+				}
 			}
 
 			if ( selectable ) {
@@ -404,6 +416,102 @@ export function initCheckoutAvailability() {
 		}
 	};
 
+	const availabilityHeaders = () => {
+		/** @type {Record<string, string>} */
+		const headers = {
+			Accept: 'application/json',
+			'Cache-Control': 'no-store',
+		};
+
+		if ( nonce ) {
+			headers[ 'X-WP-Nonce' ] = nonce;
+		}
+
+		return headers;
+	};
+
+	/**
+	 * Overlay the live per-day check (same source as checkout submit) onto the month cell.
+	 *
+	 * @param {string} iso
+	 * @param {unknown} slotsPayload
+	 */
+	const applyDaySlots = ( iso, slotsPayload ) => {
+		const slotsIn = asRecord( slotsPayload );
+		/** @type {Record<string, boolean>} */
+		const slotMap = {};
+		let available = 0;
+
+		slotDefs.forEach( ( def ) => {
+			const row = asRecord( slotsIn[ def.id ] );
+			const ok = Boolean( row.available );
+
+			slotMap[ def.key ] = ok;
+
+			if ( ok ) {
+				available += 1;
+			}
+		} );
+
+		const total = slotDefs.length;
+		let status = 'unavailable';
+
+		if ( total > 0 ) {
+			if ( available === total ) {
+				status = 'available';
+			} else if ( available > 0 ) {
+				status = 'partial';
+			}
+		}
+
+		const previous = monthDays[ iso ];
+
+		monthDays = {
+			...monthDays,
+			[ iso ]: {
+				status,
+				past: Boolean( previous?.past ),
+				slots: slotMap,
+			},
+		};
+	};
+
+	const refreshSelectedDay = async ( iso ) => {
+		if ( ! dayRestUrl || ! packageKey || ! iso ) {
+			return;
+		}
+
+		const url = new URL( dayRestUrl, window.location.origin );
+		url.searchParams.set( 'date', iso );
+		url.searchParams.set( 'package', packageKey );
+		url.searchParams.set( 'r', String( checkout.availabilityRev || 1 ) );
+		url.searchParams.set( '_', String( Date.now() ) );
+
+		try {
+			const response = await fetch( url.toString(), {
+				method: 'POST',
+				cache: 'no-store',
+				credentials: 'same-origin',
+				headers: availabilityHeaders(),
+			} );
+
+			const payload = asRecord( await response.json().catch( () => ( {} ) ) );
+
+			if ( ! response.ok ) {
+				return;
+			}
+
+			applyDaySlots( iso, payload.slots );
+			renderGrid();
+
+			if ( dateInput.value === iso ) {
+				renderSlots( iso );
+			}
+		} catch ( error ) {
+			// Keep the month payload if the live day check fails.
+		}
+	};
+
 	const loadMonth = async () => {
 		monthReady = false;
 		monthDays = {};
@@ -427,13 +535,16 @@ export function initCheckoutAvailability() {
 		url.searchParams.set( 'package', packageKey );
 		url.searchParams.set( 'year', String( viewYear ) );
 		url.searchParams.set( 'month', String( viewMonth ) );
+		url.searchParams.set( 'r', String( checkout.availabilityRev || 1 ) );
+		url.searchParams.set( '_', String( Date.now() ) );
 
 		try {
 			const response = await fetch( url.toString(), {
-				method: 'GET',
+				method: 'POST',
+				cache: 'no-store',
 				credentials: 'same-origin',
 				signal: controller.signal,
-				headers: nonce ? { 'X-WP-Nonce': nonce } : {},
+				headers: availabilityHeaders(),
 			} );
 
 			const payload = await response.json().catch( () => ( {} ) );
@@ -520,6 +631,12 @@ export function initCheckoutAvailability() {
 
 	retryBtn?.addEventListener( 'click', () => {
 		loadMonth();
+	} );
+
+	window.addEventListener( 'pageshow', ( event ) => {
+		if ( event.persisted ) {
+			loadMonth();
+		}
 	} );
 
 	form?.addEventListener( 'submit', ( event ) => {

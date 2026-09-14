@@ -268,7 +268,7 @@ function seahivez_render_customer_confirmation_email_html( $payload ) {
 	<head>
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<title><?php echo esc_html__( 'SeaHivez Charter Booking Confirmation', 'seahivez-theme' ); ?></title>
+		<title><?php echo esc_html__( 'SeaHivez Charter Booking Request', 'seahivez-theme' ); ?></title>
 	</head>
 	<body style="margin:0;padding:0;background:<?php echo esc_attr( $bg ); ?>;color:<?php echo esc_attr( $navy ); ?>;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
 		<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:<?php echo esc_attr( $bg ); ?>;padding:24px 12px;">
@@ -278,7 +278,7 @@ function seahivez_render_customer_confirmation_email_html( $payload ) {
 						<tr>
 							<td style="background:<?php echo esc_attr( $navy ); ?>;padding:28px 28px 22px;color:#FFFFFF;">
 								<div style="font-size:13px;letter-spacing:0.16em;text-transform:uppercase;color:<?php echo esc_attr( $sand ); ?>;">SeaHivez</div>
-								<div style="font-size:26px;font-weight:700;margin-top:8px;"><?php echo esc_html__( 'Booking confirmed', 'seahivez-theme' ); ?></div>
+								<div style="font-size:26px;font-weight:700;margin-top:8px;"><?php echo esc_html__( 'Request sent', 'seahivez-theme' ); ?></div>
 							</td>
 						</tr>
 						<tr>
@@ -292,7 +292,7 @@ function seahivez_render_customer_confirmation_email_html( $payload ) {
 									</div>
 								<?php endif; ?>
 								<p style="margin:0 0 20px;font-size:16px;color:<?php echo esc_attr( $navy ); ?>;">
-									<?php echo esc_html__( 'Thank you for your booking. Your charter reservation has been confirmed.', 'seahivez-theme' ); ?>
+									<?php echo esc_html__( 'Thank you. Your booking request has been sent for confirmation. Payment is made on site at the port.', 'seahivez-theme' ); ?>
 								</p>
 								<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 									<?php
@@ -473,8 +473,8 @@ function seahivez_send_customer_booking_confirmation( $post_id ) {
 function seahivez_dispatch_customer_confirmation_payload( $payload, $post_id = 0 ) {
 	$to      = sanitize_email( (string) ( $payload['to'] ?? '' ) );
 	$subject = ! empty( $payload['is_test'] )
-		? __( 'TEST: Your SeaHivez booking is confirmed', 'seahivez-theme' )
-		: __( 'Your SeaHivez booking is confirmed', 'seahivez-theme' );
+		? __( 'TEST: Your SeaHivez booking request has been sent', 'seahivez-theme' )
+		: __( 'Your SeaHivez booking request has been sent', 'seahivez-theme' );
 	$html    = seahivez_render_customer_confirmation_email_html( $payload );
 	$result  = seahivez_send_customer_html_mail( $to, $subject, $html, (int) $post_id );
 

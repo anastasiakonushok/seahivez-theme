@@ -570,6 +570,7 @@ function seahivez_save_booking_admin_metabox( $post_id, $post ) {
 	}
 
 	update_post_meta( $post_id, '_seahivez_booking_status', $new_status );
+	seahivez_invalidate_month_availability_cache( (string) get_post_meta( $post_id, '_seahivez_charter_date', true ) );
 
 	if ( 'cancelled' === $new_status ) {
 		seahivez_cancel_booking_calendar_event( $post_id );

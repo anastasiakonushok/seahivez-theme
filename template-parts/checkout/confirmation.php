@@ -23,25 +23,28 @@ $reference      = (string) ( $confirmation['reference'] ?? '' );
 				<h1 class="section-heading mt-3">
 					<?php
 					echo $sync_failed
-						? esc_html__( 'Your request was saved — calendar confirmation is pending', 'seahivez-theme' )
-						: esc_html__( 'Booking confirmed', 'seahivez-theme' );
+						? esc_html__( 'Your request was saved — confirmation is pending', 'seahivez-theme' )
+						: esc_html__( 'Request sent', 'seahivez-theme' );
 					?>
 				</h1>
 				<p class="type-body mt-4 text-slate-600">
 					<?php
 					if ( $sync_failed ) {
-						esc_html_e( 'We saved your booking request, but could not fully confirm the calendar hold. We will contact you shortly to complete the reservation. Please do not assume the yacht is booked until we confirm.', 'seahivez-theme' );
-					} elseif ( $email_sent && $customer_email ) {
-						echo esc_html__( 'Your reservation has been added to our calendar.', 'seahivez-theme' );
+						esc_html_e( 'We saved your booking request, but could not fully confirm the calendar hold. We will contact you shortly. Please do not assume the yacht is booked until we confirm.', 'seahivez-theme' );
 						echo '<br>';
-						echo esc_html__( 'A confirmation email has been sent to:', 'seahivez-theme' );
-						echo '<br><strong class="text-navy-900">' . esc_html( $customer_email ) . '</strong>';
-					} elseif ( ! $sync_failed ) {
-						echo esc_html__( 'Your booking is confirmed, but we couldn\'t send the confirmation email.', 'seahivez-theme' );
-						if ( $reference ) {
+						esc_html_e( 'Payment is made on site at the port.', 'seahivez-theme' );
+					} else {
+						esc_html_e( 'Your booking request has been sent for confirmation.', 'seahivez-theme' );
+						echo '<br>';
+						esc_html_e( 'Payment is made on site at the port.', 'seahivez-theme' );
+
+						if ( $email_sent && $customer_email ) {
 							echo '<br>';
-							echo esc_html__( 'Please save your booking reference:', 'seahivez-theme' );
-							echo ' <strong class="text-navy-900">' . esc_html( $reference ) . '</strong>';
+							echo esc_html__( 'A copy has been sent to:', 'seahivez-theme' );
+							echo '<br><strong class="text-navy-900">' . esc_html( $customer_email ) . '</strong>';
+						} else {
+							echo '<br>';
+							echo esc_html__( 'We couldn\'t send the email. Please save your booking reference below.', 'seahivez-theme' );
 						}
 					}
 					?>

@@ -109,6 +109,7 @@ function seahivez_enqueue_assets()
 			$seahivez_data['checkout'] = array(
 				'availabilityUrl'      => rest_url('seahivez/v1/availability'),
 				'availabilityMonthUrl' => rest_url('seahivez/v1/availability-month'),
+				'availabilityRev'      => function_exists('seahivez_get_availability_revision') ? seahivez_get_availability_revision() : 1,
 				'restNonce'            => wp_create_nonce('wp_rest'),
 				'package'              => $package_key,
 				'minDate'              => function_exists('seahivez_get_booking_today') ? seahivez_get_booking_today() : '',

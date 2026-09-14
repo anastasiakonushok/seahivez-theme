@@ -958,6 +958,7 @@ function seahivez_prevent_checkout_cache() {
 		define( 'DONOTCACHEPAGE', true );
 	}
 
+	do_action( 'litespeed_control_set_nocache', 'seahivez-checkout' );
 	nocache_headers();
 }
 add_action( 'template_redirect', 'seahivez_prevent_checkout_cache', 0 );

@@ -346,12 +346,6 @@ function seahivez_apply_past_slot_cutoff( $date, $slot_availability ) {
 }
 
 /**
- * Busy blocks from active local WordPress bookings on a date.
- *
- * @param string $date Y-m-d.
- * @return array<int, array<string, mixed>>
- */
-/**
  * Convert a WordPress booking into a busy block.
  *
  * @param int    $post_id Booking ID.
@@ -419,39 +413,55 @@ function seahivez_local_booking_to_busy_block( $post_id, $date ) {
 }
 
 /**
+ * Booking IDs whose charter date falls in an inclusive Y-m-d range.
+ *
+ * Uses SQL so private booking requests stay visible to anonymous checkout.
+ *
+ * @param string $start_date Y-m-d.
+ * @param string $end_date   Y-m-d inclusive.
+ * @return array<int, int>
+ */
+function seahivez_query_local_booking_ids_by_date_range( $start_date, $end_date ) {
+	global $wpdb;
+
+	$start_date = seahivez_sanitize_charter_date( $start_date );
+	$end_date   = seahivez_sanitize_charter_date( $end_date );
+
+	if ( '' === $start_date || '' === $end_date ) {
+		return array();
+	}
+
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT p.ID
+			FROM {$wpdb->posts} p
+			INNER JOIN {$wpdb->postmeta} pm
+				ON pm.post_id = p.ID AND pm.meta_key = %s
+			WHERE p.post_type = %s
+				AND p.post_status IN ('private','publish','draft')
+				AND pm.meta_value BETWEEN %s AND %s",
+			'_seahivez_charter_date',
+			'seahivez_booking',
+			$start_date,
+			$end_date
+		)
+	);
+
+	if ( ! is_array( $ids ) ) {
+		return array();
+	}
+
+	return array_values( array_filter( array_map( 'intval', $ids ) ) );
+}
+
+/**
  * Busy blocks from active local WordPress bookings on a date.
  *
  * @param string $date Y-m-d.
  * @return array<int, array<string, mixed>>
  */
 function seahivez_get_local_busy_blocks( $date ) {
-	$query = new WP_Query(
-		array(
-			'post_type'              => 'seahivez_booking',
-			'post_status'            => array( 'private', 'publish', 'draft' ),
-			'posts_per_page'         => 50,
-			'no_found_rows'          => true,
-			'update_post_term_cache' => false,
-			'meta_query'             => array(
-				array(
-					'key'   => '_seahivez_charter_date',
-					'value' => $date,
-				),
-			),
-		)
-	);
-
-	$blocks = array();
-
-	foreach ( $query->posts as $post ) {
-		$block = seahivez_local_booking_to_busy_block( (int) $post->ID, $date );
-
-		if ( $block ) {
-			$blocks[] = $block;
-		}
-	}
-
-	return $blocks;
+	return seahivez_get_local_busy_blocks_for_range( $date, $date );
 }
 
 /**
@@ -462,28 +472,11 @@ function seahivez_get_local_busy_blocks( $date ) {
  * @return array<int, array<string, mixed>>
  */
 function seahivez_get_local_busy_blocks_for_range( $start_date, $end_date ) {
-	$query = new WP_Query(
-		array(
-			'post_type'              => 'seahivez_booking',
-			'post_status'            => array( 'private', 'publish', 'draft' ),
-			'posts_per_page'         => 200,
-			'no_found_rows'          => true,
-			'update_post_term_cache' => false,
-			'meta_query'             => array(
-				array(
-					'key'     => '_seahivez_charter_date',
-					'value'   => array( $start_date, $end_date ),
-					'compare' => 'BETWEEN',
-				),
-			),
-		)
-	);
-
 	$blocks = array();
 
-	foreach ( $query->posts as $post ) {
-		$date  = (string) get_post_meta( (int) $post->ID, '_seahivez_charter_date', true );
-		$block = seahivez_local_booking_to_busy_block( (int) $post->ID, $date );
+	foreach ( seahivez_query_local_booking_ids_by_date_range( $start_date, $end_date ) as $post_id ) {
+		$date  = (string) get_post_meta( $post_id, '_seahivez_charter_date', true );
+		$block = seahivez_local_booking_to_busy_block( $post_id, $date );
 
 		if ( $block ) {
 			$blocks[] = $block;
@@ -493,12 +486,6 @@ function seahivez_get_local_busy_blocks_for_range( $start_date, $end_date ) {
 	return $blocks;
 }
 
-/**
- * Busy blocks from Google Calendar for a date.
- *
- * @param string $date Y-m-d.
- * @return array<int, array<string, mixed>>|WP_Error
- */
 /**
  * Convert Google events into busy blocks.
  *
@@ -682,7 +669,7 @@ function seahivez_get_package_availability( $date, $package_key ) {
 }
 
 /**
- * Transient TTL for monthly availability previews.
+ * Transient TTL for Google month event previews.
  *
  * @return int
  */
@@ -691,7 +678,23 @@ function seahivez_month_availability_cache_ttl() {
 }
 
 /**
- * Transient key for a package month preview.
+ * Monotonic revision used to bust HTTP caches of availability JSON.
+ *
+ * @return int
+ */
+function seahivez_get_availability_revision() {
+	return max( 1, (int) get_option( 'seahivez_availability_rev', 1 ) );
+}
+
+/**
+ * Bump the public availability revision after bookings change.
+ */
+function seahivez_bump_availability_revision() {
+	update_option( 'seahivez_availability_rev', time(), false );
+}
+
+/**
+ * Transient key for a package month preview (legacy composed days).
  *
  * @param string $package_key Package key.
  * @param int    $year        Year.
@@ -703,18 +706,117 @@ function seahivez_month_availability_cache_key( $package_key, $year, $month ) {
 }
 
 /**
+ * Transient key for Google events of a month.
+ *
+ * @param int $year  Year.
+ * @param int $month Month 1-12.
+ * @return string
+ */
+function seahivez_month_google_events_cache_key( $year, $month ) {
+	return 'seahivez_mgevt_' . sprintf( '%04d%02d', (int) $year, (int) $month );
+}
+
+/**
+ * Purge host/CDN copies of availability REST JSON.
+ *
+ * LiteSpeed on production caches GET /wp-json/ for up to 7 days, which made
+ * the month calendar show free days after Google already had the booking.
+ *
+ * @param int $year  Optional year to purge package month URLs.
+ * @param int $month Optional month 1-12.
+ */
+function seahivez_purge_availability_http_cache( $year = 0, $month = 0 ) {
+	do_action( 'litespeed_purge', 'REST' );
+	do_action( 'litespeed_purge_url', rest_url( 'seahivez/v1/availability' ) );
+	do_action( 'litespeed_purge_url', rest_url( 'seahivez/v1/availability-month' ) );
+
+	$year  = (int) $year;
+	$month = (int) $month;
+
+	if ( $year < 2020 || $month < 1 || $month > 12 ) {
+		return;
+	}
+
+	foreach ( array( 'sunset', 'half-day', 'full-day' ) as $package_key ) {
+		do_action(
+			'litespeed_purge_url',
+			add_query_arg(
+				array(
+					'package' => $package_key,
+					'year'    => $year,
+					'month'   => $month,
+				),
+				rest_url( 'seahivez/v1/availability-month' )
+			)
+		);
+	}
+}
+
+/**
  * Drop cached month previews that include a charter date.
  *
  * @param string $date Y-m-d.
  */
 function seahivez_invalidate_month_availability_cache( $date = '' ) {
+	seahivez_bump_availability_revision();
+	seahivez_purge_availability_http_cache();
+
 	if ( ! preg_match( '/^(\d{4})-(\d{2})/', (string) $date, $matches ) ) {
 		return;
 	}
 
+	$year  = (int) $matches[1];
+	$month = (int) $matches[2];
+
+	delete_transient( seahivez_month_google_events_cache_key( $year, $month ) );
+
 	foreach ( array( 'sunset', 'half-day', 'full-day' ) as $package_key ) {
-		delete_transient( seahivez_month_availability_cache_key( $package_key, (int) $matches[1], (int) $matches[2] ) );
+		delete_transient( seahivez_month_availability_cache_key( $package_key, $year, $month ) );
 	}
+
+	seahivez_purge_availability_http_cache( $year, $month );
+}
+
+/**
+ * Google events that overlap a calendar month. Cached briefly; local bookings are never cached here.
+ *
+ * @param int $year  Year.
+ * @param int $month Month 1-12.
+ * @return array<int, array<string, mixed>>|WP_Error
+ */
+function seahivez_get_google_events_for_month( $year, $month ) {
+	$year  = (int) $year;
+	$month = (int) $month;
+	$key   = seahivez_month_google_events_cache_key( $year, $month );
+	$cached = get_transient( $key );
+
+	if ( is_array( $cached ) && array_key_exists( 'events', $cached ) && is_array( $cached['events'] ) ) {
+		return $cached['events'];
+	}
+
+	$tz    = seahivez_get_booking_datetimezone();
+	$start = DateTimeImmutable::createFromFormat( '!Y-n-j', $year . '-' . $month . '-1', $tz );
+	$end   = $start ? $start->modify( 'first day of next month' ) : null;
+
+	if ( ! $start || ! $end ) {
+		return new WP_Error( 'invalid_date', __( 'Please choose a valid future date.', 'seahivez-theme' ), array( 'status' => 400 ) );
+	}
+
+	$events = seahivez_google_calendar()->list_events_for_range( $start, $end );
+
+	if ( is_wp_error( $events ) ) {
+		return $events;
+	}
+
+	set_transient(
+		$key,
+		array(
+			'events' => $events,
+		),
+		seahivez_month_availability_cache_ttl()
+	);
+
+	return $events;
 }
 
 /**
@@ -782,13 +884,6 @@ function seahivez_get_package_month_availability( $package_key, $year, $month ) 
 		return new WP_Error( 'invalid_date', __( 'Please choose a valid future date.', 'seahivez-theme' ), array( 'status' => 400 ) );
 	}
 
-	$cache_key = seahivez_month_availability_cache_key( $package_key, $year, $month );
-	$cached    = get_transient( $cache_key );
-
-	if ( is_array( $cached ) && isset( $cached['days'] ) && is_array( $cached['days'] ) ) {
-		return $cached;
-	}
-
 	$tz    = seahivez_get_booking_datetimezone();
 	$start = DateTimeImmutable::createFromFormat( '!Y-n-j', $year . '-' . $month . '-1', $tz );
 	$end   = $start ? $start->modify( 'first day of next month' ) : null;
@@ -797,11 +892,13 @@ function seahivez_get_package_month_availability( $package_key, $year, $month ) 
 		return new WP_Error( 'invalid_date', __( 'Please choose a valid future date.', 'seahivez-theme' ), array( 'status' => 400 ) );
 	}
 
-	$google_blocks = seahivez_get_google_busy_blocks_for_range( $start, $end );
+	$events = seahivez_get_google_events_for_month( $year, $month );
 
-	if ( is_wp_error( $google_blocks ) ) {
-		return $google_blocks;
+	if ( is_wp_error( $events ) ) {
+		return $events;
 	}
+
+	$google_blocks = seahivez_google_events_to_busy_blocks( $events );
 
 	$local_blocks = seahivez_get_local_busy_blocks_for_range(
 		$start->format( 'Y-m-d' ),
@@ -834,8 +931,6 @@ function seahivez_get_package_month_availability( $package_key, $year, $month ) 
 		'timezone' => seahivez_get_booking_timezone(),
 		'days'     => $days,
 	);
-
-	set_transient( $cache_key, $payload, seahivez_month_availability_cache_ttl() );
 
 	return $payload;
 }
