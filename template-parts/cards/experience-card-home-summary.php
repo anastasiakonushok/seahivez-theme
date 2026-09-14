@@ -19,7 +19,6 @@ $route_choice      = ! empty( $card['route_choice'] );
 $default_route_id  = (string) ( $card['default_route_id'] ?? '' );
 $first_route       = $routes[0] ?? array();
 $has_calculator    = seahivez_package_supports_charter_calculator( $package_key );
-$is_sunset         = 'sunset' === $package_key;
 $base_price        = (int) preg_replace( '/[^\d]/', '', (string) ( $card['base_price'] ?? '0' ) );
 
 $checkout_args = array(
@@ -28,13 +27,13 @@ $checkout_args = array(
 	'base_price'        => $base_price,
 	'package_url'       => (string) ( $card['package_url'] ?? '' ),
 	'cta_label'         => (string) ( $card['cta_label'] ?? __( 'View package', 'seahivez-theme' ) ),
-	'show_view_package' => $is_sunset,
-	'inline'            => $has_calculator,
+	'show_view_package' => true,
+	'inline'            => false,
 );
 ?>
 
 <div
-	class="experience-card__charter"
+	class="experience-card__charter flex min-h-0 flex-1 flex-col"
 	data-charter-card
 	data-package-key="<?php echo esc_attr( $package_key ); ?>"
 	data-default-route="<?php echo esc_attr( $default_route_id ); ?>"
@@ -129,36 +128,29 @@ $checkout_args = array(
 		<?php endif; ?>
 	</div>
 
-	<?php if ( $has_calculator ) : ?>
-		<button
-			type="button"
-			class="experience-card__calculator-trigger mt-4"
-			data-charter-calculator-toggle
-			aria-expanded="false"
-			aria-controls="charter-calculator-<?php echo esc_attr( $package_key ); ?>"
-		>
-			<span data-charter-calculator-toggle-text><?php esc_html_e( 'Calculate final price', 'seahivez-theme' ); ?></span>
-			<span class="experience-card__calculator-trigger-icon" data-charter-calculator-toggle-icon aria-hidden="true">↓</span>
-		</button>
+	<div class="experience-card__charter-cta mt-auto">
+		<?php if ( $has_calculator ) : ?>
+			<button
+				type="button"
+				class="experience-card__calculator-trigger mt-4"
+				data-charter-calculator-toggle
+				aria-expanded="false"
+				aria-controls="charter-calculator-<?php echo esc_attr( $package_key ); ?>"
+			>
+				<span data-charter-calculator-toggle-text><?php esc_html_e( 'Calculate final price', 'seahivez-theme' ); ?></span>
+				<span class="experience-card__calculator-trigger-icon" data-charter-calculator-toggle-icon aria-hidden="true">↓</span>
+			</button>
 
-		<div
-			id="charter-calculator-<?php echo esc_attr( $package_key ); ?>"
-			class="charter-calculator-inline mt-3 hidden"
-			data-charter-calculator-panel
-			hidden
-		>
-			<div data-charter-calculator-body></div>
-			<?php
-			get_template_part(
-				'template-parts/cards/experience-card-checkout',
-				null,
-				$checkout_args
-			);
-			?>
-		</div>
-	<?php endif; ?>
+			<div
+				id="charter-calculator-<?php echo esc_attr( $package_key ); ?>"
+				class="charter-calculator-inline mt-3 hidden"
+				data-charter-calculator-panel
+				hidden
+			>
+				<div data-charter-calculator-body></div>
+			</div>
+		<?php endif; ?>
 
-	<?php if ( ! $has_calculator ) : ?>
 		<?php
 		get_template_part(
 			'template-parts/cards/experience-card-checkout',
@@ -166,5 +158,5 @@ $checkout_args = array(
 			$checkout_args
 		);
 		?>
-	<?php endif; ?>
+	</div>
 </div>

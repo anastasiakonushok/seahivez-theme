@@ -6,6 +6,20 @@ node_modules/
 .env.*
 !.env.example
 
+# Google Calendar — never commit credentials.
+# This Git repository is the theme only (wp-content/themes/seahivez-theme).
+# These files live in wp-content (outside this repo) and must not be committed:
+#   wp-content/seahivez-secrets.php
+#   wp-content/seahivez-google-service-account.json
+#   wp-content/rental-yacht-*.json
+# Direct HTTP access is denied by wp-content/.htaccess.
+# Do not copy the JSON into this theme directory.
+*service-account*.json
+google-credentials.json
+seahivez-secrets.php
+seahivez-google-service-account.json
+rental-yacht-*.json
+
 # Logs
 *.log
 npm-debug.log*

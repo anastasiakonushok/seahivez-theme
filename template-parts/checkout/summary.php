@@ -19,6 +19,8 @@ $route        = ! empty( $booking['route'] ) && is_array( $booking['route'] ) ? 
 $extras_lines = ! empty( $booking['extras_lines'] ) && is_array( $booking['extras_lines'] ) ? $booking['extras_lines'] : array();
 $food_lines   = ! empty( $booking['food_lines'] ) && is_array( $booking['food_lines'] ) ? $booking['food_lines'] : array();
 $price_lines  = ! empty( $booking['price_lines'] ) && is_array( $booking['price_lines'] ) ? $booking['price_lines'] : array();
+$when_date    = ! empty( $args['charter_date'] ) ? (string) $args['charter_date'] : '';
+$when_time    = ! empty( $args['charter_time'] ) ? (string) $args['charter_time'] : '';
 ?>
 
 <aside class="checkout-summary rounded-md border border-slate-200 bg-white p-6 lg:p-8" aria-labelledby="checkout-summary-heading">
@@ -34,6 +36,23 @@ $price_lines  = ! empty( $booking['price_lines'] ) && is_array( $booking['price_
 		<?php if ( ! empty( $package['time_slot'] ) ) : ?>
 			<p class="mt-1 text-sm text-slate-600"><?php echo esc_html( (string) $package['time_slot'] ); ?></p>
 		<?php endif; ?>
+	</div>
+
+	<div class="checkout-summary__when mt-4 space-y-1 text-sm text-slate-600" data-checkout-summary-when>
+		<p data-summary-date>
+			<?php
+			echo $when_date
+				? esc_html( sprintf( __( 'Date: %s', 'seahivez-theme' ), $when_date ) )
+				: esc_html__( 'Date: not selected yet', 'seahivez-theme' );
+			?>
+		</p>
+		<p data-summary-time>
+			<?php
+			echo $when_time
+				? esc_html( sprintf( __( 'Time: %s', 'seahivez-theme' ), $when_time ) )
+				: esc_html__( 'Time: not selected yet', 'seahivez-theme' );
+			?>
+		</p>
 	</div>
 
 	<?php if ( ! empty( $route['label'] ) || ! empty( $route['path'] ) ) : ?>

@@ -25,6 +25,7 @@ if ( is_readable( $seahivez_secrets ) ) {
 require get_template_directory() . '/inc/mail.php';
 require get_template_directory() . '/inc/booking.php';
 require get_template_directory() . '/inc/checkout.php';
+require get_template_directory() . '/inc/booking/bootstrap.php';
 require get_template_directory() . '/inc/setup.php';
 require get_template_directory() . '/inc/menus.php';
 require get_template_directory() . '/inc/enqueue.php';

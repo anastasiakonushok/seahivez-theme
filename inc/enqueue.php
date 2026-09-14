@@ -81,6 +81,28 @@ function seahivez_enqueue_assets()
 			if (file_exists(get_theme_file_path($intl_tel_utils))) {
 				$seahivez_data['intlTelUtilsUrl'] = get_theme_file_uri($intl_tel_utils);
 			}
+
+			$checkout_booking = function_exists('seahivez_get_checkout_session') ? seahivez_get_checkout_session() : null;
+			$package_key = function_exists('seahivez_get_checkout_booking_package_key')
+				? seahivez_get_checkout_booking_package_key(is_array($checkout_booking) ? $checkout_booking : array())
+				: '';
+
+			$seahivez_data['checkout'] = array(
+				'availabilityUrl' => rest_url('seahivez/v1/availability'),
+				'restNonce'       => wp_create_nonce('wp_rest'),
+				'package'         => $package_key,
+				'timezone'        => function_exists('seahivez_get_booking_timezone') ? seahivez_get_booking_timezone() : 'Europe/Madrid',
+				'i18n'            => array(
+					'checking'       => __('Checking availability...', 'seahivez-theme'),
+					'error'          => __('We couldn\'t verify availability right now. Please try again or contact us.', 'seahivez-theme'),
+					'available'      => __('Available', 'seahivez-theme'),
+					'unavailable'    => __('Unavailable', 'seahivez-theme'),
+					'unavailableDay' => __('Unavailable for this date', 'seahivez-theme'),
+					'dateUnset'      => __('Date: not selected yet', 'seahivez-theme'),
+					'timeUnset'      => __('Time: not selected yet', 'seahivez-theme'),
+					'chooseTime'     => __('Please choose an available time.', 'seahivez-theme'),
+				),
+			);
 		}
 
 		wp_localize_script(

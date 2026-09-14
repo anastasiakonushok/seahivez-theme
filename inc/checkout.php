@@ -43,10 +43,17 @@ function seahivez_sanitize_international_phone( $phone ) {
  * @return array<string, string>
  */
 function seahivez_get_half_day_time_slots() {
-	return array(
-		'morning'   => '10:00–14:00',
-		'afternoon' => '15:00–19:00',
-	);
+	$slots = array();
+
+	foreach ( seahivez_get_package_slot_ids( 'half-day' ) as $slot_id ) {
+		$slot = seahivez_get_charter_slot( $slot_id );
+
+		if ( ! empty( $slot['form_value'] ) ) {
+			$slots[ $slot['form_value'] ] = seahivez_format_slot_time_label( $slot );
+		}
+	}
+
+	return $slots;
 }
 
 /**
@@ -56,7 +63,7 @@ function seahivez_get_half_day_time_slots() {
  * @return bool
  */
 function seahivez_checkout_requires_time_slot( $package_key ) {
-	return 'half-day' === sanitize_key( (string) $package_key );
+	return count( seahivez_get_package_slot_ids( $package_key ) ) > 1;
 }
 
 /**
@@ -117,32 +124,6 @@ function seahivez_get_checkout_url() {
 function seahivez_is_checkout_page() {
 	return is_page_template( 'page-checkout.php' ) || is_page( 'checkout' );
 }
-
-/**
- * Register private booking request post type.
- */
-function seahivez_register_booking_request_post_type() {
-	register_post_type(
-		'seahivez_booking',
-		array(
-			'labels'              => array(
-				'name'          => __( 'Booking Requests', 'seahivez-theme' ),
-				'singular_name' => __( 'Booking Request', 'seahivez-theme' ),
-			),
-			'public'              => false,
-			'show_ui'             => true,
-			'show_in_menu'        => true,
-			'menu_position'       => 26,
-			'menu_icon'           => 'dashicons-calendar-alt',
-			'capability_type'     => 'post',
-			'map_meta_cap'        => true,
-			'supports'            => array( 'title' ),
-			'has_archive'         => false,
-			'exclude_from_search' => true,
-		)
-	);
-}
-add_action( 'init', 'seahivez_register_booking_request_post_type' );
 
 /**
  * Find a package card by package key.
@@ -580,32 +561,19 @@ function seahivez_clear_checkout_session() {
  * @return int|false Post ID on success.
  */
 function seahivez_save_booking_request( $customer, $booking ) {
-	$title = sprintf(
-		/* translators: 1: customer name, 2: package title */
-		__( 'Charter request — %1$s — %2$s', 'seahivez-theme' ),
-		(string) ( $customer['name'] ?? '' ),
-		(string) ( $booking['package']['title'] ?? '' )
-	);
+	$slot = seahivez_get_charter_slot( (string) ( $customer['slot'] ?? '' ) );
 
-	$post_id = wp_insert_post(
-		array(
-			'post_type'   => 'seahivez_booking',
-			'post_status' => 'private',
-			'post_title'  => $title,
-		),
-		true
-	);
-
-	if ( is_wp_error( $post_id ) || ! $post_id ) {
+	if ( empty( $slot ) ) {
 		return false;
 	}
 
-	update_post_meta( $post_id, '_seahivez_customer', $customer );
-	update_post_meta( $post_id, '_seahivez_booking', $booking );
+	$created = seahivez_create_booking_with_calendar( $customer, $booking, $slot );
 
-	seahivez_send_booking_request_email( $customer, $booking, (int) $post_id );
+	if ( is_wp_error( $created ) ) {
+		return false;
+	}
 
-	return (int) $post_id;
+	return (int) $created['post_id'];
 }
 
 /**
@@ -625,13 +593,19 @@ function seahivez_format_booking_email_body( $customer, $booking ) {
 	$lines = array(
 		__( 'New charter booking request', 'seahivez-theme' ),
 		'',
-		'--- ' . __( 'Customer', 'seahivez-theme' ) . ' ---',
-		__( 'Name', 'seahivez-theme' ) . ': ' . (string) ( $customer['name'] ?? '' ),
-		__( 'Email', 'seahivez-theme' ) . ': ' . (string) ( $customer['email'] ?? '' ),
-		__( 'Phone / WhatsApp', 'seahivez-theme' ) . ': ' . (string) ( $customer['phone'] ?? '' ),
-		__( 'Preferred date', 'seahivez-theme' ) . ': ' . (string) ( $customer['date'] ?? '' ),
-		__( 'Guests', 'seahivez-theme' ) . ': ' . (string) ( $customer['guests'] ?? '' ),
 	);
+
+	if ( ! empty( $customer['reference'] ) ) {
+		$lines[] = __( 'Booking reference', 'seahivez-theme' ) . ': ' . (string) $customer['reference'];
+		$lines[] = '';
+	}
+
+	$lines[] = '--- ' . __( 'Customer', 'seahivez-theme' ) . ' ---';
+	$lines[] = __( 'Name', 'seahivez-theme' ) . ': ' . (string) ( $customer['name'] ?? '' );
+	$lines[] = __( 'Email', 'seahivez-theme' ) . ': ' . (string) ( $customer['email'] ?? '' );
+	$lines[] = __( 'Phone / WhatsApp', 'seahivez-theme' ) . ': ' . (string) ( $customer['phone'] ?? '' );
+	$lines[] = __( 'Preferred date', 'seahivez-theme' ) . ': ' . (string) ( $customer['date'] ?? '' );
+	$lines[] = __( 'Guests', 'seahivez-theme' ) . ': ' . (string) ( $customer['guests'] ?? '' );
 
 	if ( ! empty( $customer['preferred_time'] ) ) {
 		$time_label = ! empty( $customer['time_slot'] )
@@ -726,6 +700,14 @@ function seahivez_send_booking_request_email( $customer, $booking, $post_id ) {
 
 	if ( ! is_email( $admin_email ) ) {
 		$admin_email = get_option( 'admin_email' );
+	}
+
+	if ( $post_id ) {
+		$reference = (string) get_post_meta( (int) $post_id, '_seahivez_booking_reference', true );
+
+		if ( $reference && empty( $customer['reference'] ) ) {
+			$customer['reference'] = $reference;
+		}
 	}
 
 	$subject = sprintf(
@@ -827,26 +809,35 @@ function seahivez_handle_checkout_actions() {
 			exit;
 		}
 
+		$booking = seahivez_recalculate_checkout_booking( $booking );
+
+		if ( empty( $booking ) ) {
+			wp_safe_redirect( add_query_arg( 'checkout_error', 'invalid', seahivez_get_checkout_url() ) );
+			exit;
+		}
+
 		$package_key = seahivez_get_checkout_booking_package_key( $booking );
-		$time_slots  = seahivez_get_half_day_time_slots();
-		$time_slot   = seahivez_sanitize_half_day_time_slot( wp_unslash( $_POST['customer_time_slot'] ?? '' ) );
+		$slot_id     = seahivez_normalize_booking_slot_id( wp_unslash( $_POST['customer_slot'] ?? $_POST['customer_time_slot'] ?? '' ) );
+		$slot        = seahivez_get_charter_slot( $slot_id );
+		$date        = seahivez_sanitize_charter_date( wp_unslash( $_POST['customer_date'] ?? '' ) );
+		$max_guests  = seahivez_get_yacht_max_guests();
 
 		$customer = array(
 			'name'           => sanitize_text_field( wp_unslash( $_POST['customer_name'] ?? '' ) ),
 			'email'          => sanitize_email( wp_unslash( $_POST['customer_email'] ?? '' ) ),
 			'phone'          => seahivez_sanitize_international_phone( wp_unslash( $_POST['customer_phone'] ?? '' ) ),
-			'date'           => sanitize_text_field( wp_unslash( $_POST['customer_date'] ?? '' ) ),
-			'guests'         => max( 1, (int) ( $_POST['customer_guests'] ?? 1 ) ),
+			'date'           => $date,
+			'guests'         => min( $max_guests, max( 1, (int) ( $_POST['customer_guests'] ?? 1 ) ) ),
 			'message'        => sanitize_textarea_field( wp_unslash( $_POST['customer_message'] ?? '' ) ),
-			'preferred_time' => sanitize_text_field( wp_unslash( $_POST['customer_preferred_time'] ?? '' ) ),
-			'time_slot'      => $time_slot,
+			'slot'           => $slot_id,
+			'time_slot'      => (string) ( $slot['form_value'] ?? '' ),
+			'preferred_time' => $slot ? seahivez_format_slot_time_label( $slot ) : '',
+			'start_time'     => (string) ( $slot['start'] ?? '' ),
+			'end_time'       => (string) ( $slot['end'] ?? '' ),
 		);
 
-		if ( seahivez_checkout_requires_time_slot( $package_key ) ) {
-			$customer['preferred_time'] = $time_slot ? (string) $time_slots[ $time_slot ] : '';
-		}
-
 		$errors = array();
+		$token  = (string) ( $_COOKIE[ SEAHIVEZ_CHECKOUT_COOKIE ] ?? '' );
 
 		if ( '' === $customer['name'] ) {
 			$errors[] = 'name';
@@ -860,34 +851,83 @@ function seahivez_handle_checkout_actions() {
 			$errors[] = 'phone';
 		}
 
-		if ( '' === $customer['date'] ) {
+		if ( '' === $date ) {
 			$errors[] = 'date';
 		}
 
-		if ( seahivez_checkout_requires_time_slot( $package_key ) && '' === $time_slot ) {
+		if ( '' === $slot_id || empty( $slot ) || ! seahivez_slot_belongs_to_package( $package_key, $slot_id ) ) {
 			$errors[] = 'time_slot';
+			seahivez_log_booking_error(
+				'Invalid slot on checkout submit.',
+				array(
+					'package' => $package_key,
+					'slot'    => $slot_id,
+				)
+			);
 		}
 
 		if ( ! empty( $errors ) ) {
-			set_transient( 'seahivez_checkout_form_errors_' . md5( (string) ( $_COOKIE[ SEAHIVEZ_CHECKOUT_COOKIE ] ?? '' ) ), $errors, 5 * MINUTE_IN_SECONDS );
+			set_transient( 'seahivez_checkout_form_errors_' . md5( $token ), $errors, 5 * MINUTE_IN_SECONDS );
+			set_transient( 'seahivez_checkout_form_state_' . md5( $token ), $customer, 5 * MINUTE_IN_SECONDS );
 			wp_safe_redirect( seahivez_get_checkout_url() );
 			exit;
 		}
 
-		$post_id = seahivez_save_booking_request( $customer, $booking );
+		$created = seahivez_with_booking_date_lock(
+			$date,
+			static function () use ( $date, $package_key, $slot_id, $customer, $booking, $slot ) {
+				$available = seahivez_assert_slot_available( $date, $package_key, $slot_id );
 
-		if ( ! $post_id ) {
-			wp_safe_redirect( add_query_arg( 'checkout_error', 'save', seahivez_get_checkout_url() ) );
+				if ( is_wp_error( $available ) ) {
+					return $available;
+				}
+
+				return seahivez_create_booking_with_calendar( $customer, $booking, $slot );
+			}
+		);
+
+		if ( is_wp_error( $created ) ) {
+			$code = $created->get_error_code();
+			set_transient( 'seahivez_checkout_form_state_' . md5( $token ), $customer, 5 * MINUTE_IN_SECONDS );
+
+			if ( 'unavailable' === $code ) {
+				wp_safe_redirect( add_query_arg( 'checkout_error', 'unavailable', seahivez_get_checkout_url() ) );
+				exit;
+			}
+
+			if ( 'invalid_slot' === $code || 'invalid_package' === $code ) {
+				wp_safe_redirect( add_query_arg( 'checkout_error', 'invalid_slot', seahivez_get_checkout_url() ) );
+				exit;
+			}
+
+			if ( 'invalid_date' === $code ) {
+				wp_safe_redirect( add_query_arg( 'checkout_error', 'invalid_date', seahivez_get_checkout_url() ) );
+				exit;
+			}
+
+			if ( 'booking_save' === $code ) {
+				wp_safe_redirect( add_query_arg( 'checkout_error', 'save', seahivez_get_checkout_url() ) );
+				exit;
+			}
+
+			wp_safe_redirect( add_query_arg( 'checkout_error', 'availability', seahivez_get_checkout_url() ) );
 			exit;
 		}
+
+		$customer['reference'] = (string) ( $created['reference'] ?? '' );
 
 		seahivez_process_checkout_payment( $customer, $booking, '' );
 
 		$confirm_token = seahivez_store_checkout_confirmation(
 			array(
-				'customer' => $customer,
-				'booking'  => $booking,
-				'post_id'  => $post_id,
+				'customer'              => $customer,
+				'booking'               => $booking,
+				'post_id'               => (int) ( $created['post_id'] ?? 0 ),
+				'reference'             => (string) ( $created['reference'] ?? '' ),
+				'calendar_sync_status'  => (string) ( $created['calendar_sync_status'] ?? '' ),
+				'booking_status'        => (string) ( $created['booking_status'] ?? 'pending' ),
+				'customer_email_status' => (string) ( $created['customer_email_status'] ?? 'pending' ),
+				'customer_email_sent'   => ! empty( $created['customer_email_sent'] ),
 			)
 		);
 
@@ -945,6 +985,8 @@ function seahivez_get_checkout_view_data() {
 	$errors  = array();
 	$token   = isset( $_COOKIE[ SEAHIVEZ_CHECKOUT_COOKIE ] ) ? sanitize_key( wp_unslash( $_COOKIE[ SEAHIVEZ_CHECKOUT_COOKIE ] ) ) : '';
 
+	$form_state = array();
+
 	if ( $token ) {
 		$cached_errors = get_transient( 'seahivez_checkout_form_errors_' . md5( $token ) );
 
@@ -952,13 +994,26 @@ function seahivez_get_checkout_view_data() {
 			$errors = $cached_errors;
 			delete_transient( 'seahivez_checkout_form_errors_' . md5( $token ) );
 		}
+
+		$cached_state = get_transient( 'seahivez_checkout_form_state_' . md5( $token ) );
+
+		if ( is_array( $cached_state ) ) {
+			$form_state = $cached_state;
+			delete_transient( 'seahivez_checkout_form_state_' . md5( $token ) );
+		}
 	}
 
+	$package_key = seahivez_get_checkout_booking_package_key( is_array( $booking ) ? $booking : array() );
+
 	return array(
-		'mode'    => $booking ? 'checkout' : 'empty',
-		'booking' => $booking,
-		'errors'  => $errors,
-		'error'   => isset( $_GET['checkout_error'] ) ? sanitize_key( wp_unslash( $_GET['checkout_error'] ) ) : '',
+		'mode'        => $booking ? 'checkout' : 'empty',
+		'booking'     => $booking,
+		'errors'      => $errors,
+		'error'       => isset( $_GET['checkout_error'] ) ? sanitize_key( wp_unslash( $_GET['checkout_error'] ) ) : '',
+		'form_state'  => $form_state,
+		'package_key' => $package_key,
+		'slots'       => $package_key ? seahivez_get_package_slot_ids( $package_key ) : array(),
+		'min_date'    => seahivez_get_booking_today(),
 	);
 }
 

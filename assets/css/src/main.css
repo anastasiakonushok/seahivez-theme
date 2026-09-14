@@ -1457,6 +1457,10 @@
 		@apply mt-auto;
 	}
 
+	.experience-card--home .experience-card__charter + .experience-card__footer {
+		@apply mt-0;
+	}
+
 	.experience-card__price-stack--with-fuel .experience-card__price--total {
 		@apply mt-2;
 	}
@@ -1950,6 +1954,53 @@
 
 	.checkout-field--time-slots.is-invalid .checkout-time-slot__label {
 		@apply border-red-300;
+	}
+
+	.checkout-form__submit:disabled {
+		@apply cursor-not-allowed opacity-50 hover:bg-navy-900 hover:text-white;
+	}
+
+	.checkout-slot-list {
+		@apply grid gap-3 sm:grid-cols-2;
+	}
+
+	.checkout-slot {
+		@apply relative flex cursor-pointer flex-col gap-1 rounded-md border border-slate-200 bg-white px-4 py-3 transition-colors duration-200;
+	}
+
+	.checkout-slot__input {
+		@apply sr-only;
+	}
+
+	.checkout-slot__time {
+		@apply text-sm font-semibold uppercase tracking-[0.08em] text-navy-900;
+	}
+
+	.checkout-slot__status {
+		@apply text-sm text-slate-600;
+	}
+
+	.checkout-slot.is-available:hover {
+		border-color: #c7a46a;
+	}
+
+	.checkout-slot.is-selected,
+	.checkout-slot.is-available:has(.checkout-slot__input:focus-visible) {
+		border-color: #c7a46a;
+		background-color: rgb(199 164 106 / 0.12);
+	}
+
+	.checkout-slot.is-unavailable {
+		@apply cursor-not-allowed bg-slate-50 opacity-60;
+	}
+
+	.checkout-slot.is-unavailable .checkout-slot__time,
+	.checkout-slot.is-unavailable .checkout-slot__status {
+		@apply text-slate-400;
+	}
+
+	.checkout-availability__heading {
+		@apply tracking-tight;
 	}
 }
 

@@ -120,7 +120,7 @@ $package_key = ! empty( $args['package_key'] ) ? (string) $args['package_key'] :
 			?>
 		<?php endif; ?>
 
-		<div class="experience-card__footer w-full shrink-0<?php echo $is_homepage ? ' mt-auto border-t border-slate-200 pt-4' : ' mt-auto pt-4'; ?>">
+		<div class="experience-card__footer w-full shrink-0<?php echo $is_homepage && $package_key ? ' border-t border-slate-200 pt-4' : ( $is_homepage ? ' mt-auto border-t border-slate-200 pt-4' : ' mt-auto pt-4' ); ?>">
 			<?php if ( $is_homepage && $package_key ) : ?>
 				<div class="experience-card__price-stack hidden" data-charter-price-stack hidden aria-hidden="true">
 					<?php if ( $price_label ) : ?>
@@ -149,13 +149,8 @@ $package_key = ! empty( $args['package_key'] ) ? (string) $args['package_key'] :
 			<?php endif; ?>
 
 			<?php if ( ! empty( $args['url'] ) ) : ?>
-				<?php if ( $is_homepage && $package_key && 'sunset' !== $package_key ) : ?>
-					<a class="experience-card__view-package-btn btn-outline experience-card__cta mt-4 inline-flex w-full justify-center" href="<?php echo esc_url( $args['url'] ); ?>">
-						<span><?php echo esc_html( $args['cta_label'] ); ?></span>
-						<?php seahivez_render_link_arrow_icon( 'sm' ); ?>
-					</a>
-				<?php elseif ( $is_homepage && $package_key ) : ?>
-					<?php // Sunset: view package is shown next to Book now in the card summary. ?>
+				<?php if ( $is_homepage && $package_key ) : ?>
+					<?php // View package is shown next to Book now in the card summary. ?>
 				<?php elseif ( $is_homepage ) : ?>
 					<a class="experience-card__cta-btn btn-primary mt-4 inline-flex w-full justify-center" href="<?php echo esc_url( $args['url'] ); ?>">
 						<span><?php echo esc_html( $args['cta_label'] ); ?></span>
