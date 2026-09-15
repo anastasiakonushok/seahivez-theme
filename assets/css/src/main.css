@@ -1981,13 +1981,13 @@
 	}
 
 	.checkout-slot.is-available:hover {
-		border-color: #c7a46a;
+		border-color: rgb(82 140 229);
 	}
 
 	.checkout-slot.is-selected,
 	.checkout-slot.is-available:has(.checkout-slot__input:focus-visible) {
-		border-color: #c7a46a;
-		background-color: rgb(199 164 106 / 0.12);
+		border-color: rgb(82 140 229);
+		background-color: rgb(82 140 229 / 14%);
 	}
 
 	.checkout-slot.is-unavailable {
@@ -2044,11 +2044,28 @@
 	}
 
 	.checkout-calendar__day.is-available {
-		@apply cursor-pointer bg-white text-navy-900 hover:border-[#C7A46A]/70;
+		@apply cursor-pointer bg-white text-navy-900;
+	}
+
+	.checkout-calendar__day.is-available::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		background-color: rgb(82 140 229 / 26%);
+	}
+
+	.checkout-calendar__day.is-available:hover {
+		border-color: rgb(82 140 229 / 55%);
 	}
 
 	.checkout-calendar__day.is-partial {
-		@apply cursor-pointer bg-white text-navy-900 hover:border-[#C7A46A];
+		@apply cursor-pointer bg-white text-navy-900;
+	}
+
+	.checkout-calendar__day.is-partial:hover {
+		border-color: rgb(82 140 229 / 70%);
 	}
 
 	.checkout-calendar__day.is-partial::before {
@@ -2057,19 +2074,11 @@
 		inset: 0;
 		border-radius: inherit;
 		pointer-events: none;
-		background-image: linear-gradient(
-			90deg,
-			rgb(199 164 106 / 0.38) 50%,
-			transparent 50%
-		);
+		background-image: linear-gradient(90deg, rgb(82 140 229 / 36%) 50%, #fff 0);
 	}
 
 	.checkout-calendar__day.is-partial-afternoon::before {
-		background-image: linear-gradient(
-			90deg,
-			transparent 50%,
-			rgb(199 164 106 / 0.38) 50%
-		);
+		background-image: linear-gradient(90deg, #fff 50%, rgb(82 140 229 / 36%) 0);
 	}
 
 	.checkout-calendar__day.is-unavailable,
@@ -2084,13 +2093,21 @@
 	}
 
 	.checkout-calendar__day.is-selected {
-		border-color: #c7a46a;
-		box-shadow: inset 0 0 0 1px #c7a46a;
+		border-color: rgb(82 140 229);
+		box-shadow: inset 0 0 0 1px rgb(82 140 229);
 		color: #0b1f3a;
 	}
 
-	.checkout-calendar__day.is-available.is-selected {
-		background-color: rgb(199 164 106 / 0.22);
+	.checkout-calendar__day.is-available.is-selected::before {
+		background-color: rgb(82 140 229 / 52%);
+	}
+
+	.checkout-calendar__day.is-partial.is-selected::before {
+		background-image: linear-gradient(90deg, rgb(82 140 229 / 52%) 50%, #fff 0);
+	}
+
+	.checkout-calendar__day.is-partial.is-selected.is-partial-afternoon::before {
+		background-image: linear-gradient(90deg, #fff 50%, rgb(82 140 229 / 52%) 0);
 	}
 
 	.checkout-calendar__day.is-selected .checkout-calendar__num {

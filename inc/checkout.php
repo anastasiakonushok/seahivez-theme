@@ -19,7 +19,11 @@ define( 'SEAHIVEZ_CHECKOUT_COOKIE', 'seahivez_checkout_id' );
  * @return string
  */
 function seahivez_get_booking_notification_email() {
-	$email = 'libertytopes@gmail.com';
+	if ( defined( 'SEAHIVEZ_BOOKING_NOTIFICATION_EMAIL' ) && is_email( SEAHIVEZ_BOOKING_NOTIFICATION_EMAIL ) ) {
+		$email = (string) SEAHIVEZ_BOOKING_NOTIFICATION_EMAIL;
+	} else {
+		$email = 'libertytopes@gmail.com';
+	}
 
 	return (string) apply_filters( 'seahivez_booking_notification_email', $email );
 }
