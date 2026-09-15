@@ -123,6 +123,7 @@ export function initCheckoutAvailability() {
 	const retryBtn = root.querySelector( '[data-calendar-retry]' );
 	const form = document.querySelector( '[data-checkout-form]' );
 	const submit = document.querySelector( '[data-checkout-submit]' );
+	const consent = document.querySelector( '[data-checkout-consent]' );
 
 	if ( ! ( dateInput instanceof HTMLInputElement ) || ! ( slotInput instanceof HTMLInputElement ) || ! ( slotList instanceof HTMLElement ) || ! ( grid instanceof HTMLElement ) || ! ( calendar instanceof HTMLElement ) ) {
 		return;
@@ -141,6 +142,7 @@ export function initCheckoutAvailability() {
 		chooseTime: String( i18n.chooseTime || 'Please choose an available time.' ),
 		chooseDate: String( i18n.chooseDate || 'Please choose an available date.' ),
 		justBooked: String( i18n.justBooked || 'Sorry, this date or time was just booked. Please select another available option.' ),
+		consentRequired: String( i18n.consentRequired || 'Please accept the privacy consent to continue.' ),
 	};
 
 	const packageKey = root.dataset.package || String( checkout.package || '' );
@@ -214,8 +216,10 @@ export function initCheckoutAvailability() {
 		return Boolean( def && day.slots[ def.key ] );
 	};
 
+	const consentGiven = () => consent instanceof HTMLInputElement && consent.checked;
+
 	const syncSubmit = () => {
-		setSubmitEnabled( selectedSlotAvailable() );
+		setSubmitEnabled( selectedSlotAvailable() && consentGiven() );
 	};
 
 	const dayIsSelectable = ( iso ) => {
@@ -639,12 +643,25 @@ export function initCheckoutAvailability() {
 		}
 	} );
 
+	consent?.addEventListener( 'change', syncSubmit );
+
 	form?.addEventListener( 'submit', ( event ) => {
-		if ( selectedSlotAvailable() ) {
+		if ( selectedSlotAvailable() && consentGiven() ) {
 			return;
 		}
 
 		event.preventDefault();
+
+		if ( selectedSlotAvailable() && ! consentGiven() ) {
+			if ( consent instanceof HTMLInputElement ) {
+				consent.focus();
+				consent.setCustomValidity( labels.consentRequired );
+				consent.reportValidity();
+				consent.setCustomValidity( '' );
+			}
+
+			return;
+		}
 
 		if ( ! monthReady ) {
 			setHidden( errorBox, false );

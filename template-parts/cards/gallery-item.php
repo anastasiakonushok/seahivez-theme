@@ -34,12 +34,16 @@ if ( empty( $args['image'] ) ) {
 
 $full_url = ! empty( $args['full'] ) ? $args['full'] : $args['image'];
 $caption  = ! empty( $args['caption'] ) ? $args['caption'] : $args['alt'];
+$featured = ! empty( $args['featured'] );
 
-$figure_class = 'gallery-item group relative h-full overflow-hidden rounded-md';
-$image_class  = 'gallery-item__image h-full w-full object-cover';
+$figure_class = 'gallery-item group relative overflow-hidden rounded-md';
+$link_class   = 'gallery-item__link relative block cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700';
+$image_class  = 'gallery-item__image w-full object-cover';
 
-if ( ! empty( $args['featured'] ) ) {
-	$image_class .= ' min-h-[280px] lg:min-h-full lg:aspect-auto aspect-[4/5]';
+if ( $featured ) {
+	$figure_class .= ' h-full';
+	$link_class   .= ' h-full';
+	$image_class  .= ' absolute inset-0 h-full min-h-[280px] object-cover lg:min-h-full lg:aspect-auto aspect-[4/5]';
 } else {
 	$image_class .= ' aspect-[4/3]';
 }
@@ -47,7 +51,7 @@ if ( ! empty( $args['featured'] ) ) {
 
 <figure class="<?php echo esc_attr( $figure_class ); ?>">
 	<a
-		class="gallery-item__link relative block h-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
+		class="<?php echo esc_attr( $link_class ); ?>"
 		href="<?php echo esc_url( $full_url ); ?>"
 		data-fancybox="seahivez-gallery"
 		data-caption="<?php echo esc_attr( $caption ); ?>"

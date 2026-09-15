@@ -42,6 +42,64 @@ function seahivez_sanitize_international_phone( $phone ) {
 }
 
 /**
+ * Privacy policy page URL.
+ *
+ * @return string
+ */
+function seahivez_get_privacy_policy_url() {
+	$privacy_page = get_page_by_path( 'privacy-policy' );
+
+	if ( $privacy_page instanceof WP_Post ) {
+		return get_permalink( $privacy_page );
+	}
+
+	return home_url( '/privacy-policy/' );
+}
+
+/**
+ * Render GDPR consent checkbox markup shared with contact forms.
+ *
+ * @param array<string, mixed> $args Field args.
+ * @return void
+ */
+function seahivez_render_privacy_consent_field( $args = array() ) {
+	$args = wp_parse_args(
+		$args,
+		array(
+			'id'       => 'customer_consent',
+			'name'     => 'customer_consent',
+			'checked'  => false,
+			'invalid'  => false,
+			'required' => true,
+			'data'     => 'checkout-consent',
+		)
+	);
+
+	$privacy_url = seahivez_get_privacy_policy_url();
+	$label       = sprintf(
+		/* translators: %s: privacy policy link */
+		__( 'I agree to the %s and consent to the processing of my personal data.', 'seahivez-theme' ),
+		'<a href="' . esc_url( $privacy_url ) . '">' . esc_html__( 'Privacy Policy', 'seahivez-theme' ) . '</a>'
+	);
+	?>
+	<label class="contact-form__consent checkout-form__consent<?php echo ! empty( $args['invalid'] ) ? ' is-invalid' : ''; ?>">
+		<input
+			type="checkbox"
+			id="<?php echo esc_attr( (string) $args['id'] ); ?>"
+			name="<?php echo esc_attr( (string) $args['name'] ); ?>"
+			value="1"
+			<?php echo ! empty( $args['required'] ) ? 'required' : ''; ?>
+			<?php checked( ! empty( $args['checked'] ) ); ?>
+			<?php echo ! empty( $args['data'] ) ? 'data-' . esc_attr( (string) $args['data'] ) . '="true"' : ''; ?>
+		>
+		<span class="contact-form__consent-label">
+			<?php echo wp_kses_post( $label ); ?>
+		</span>
+	</label>
+	<?php
+}
+
+/**
  * Half day charter time slot options.
  *
  * @return array<string, string>
@@ -855,6 +913,12 @@ function seahivez_handle_checkout_actions() {
 			$errors[] = 'phone';
 		}
 
+		$consent_given = ! empty( $_POST['customer_consent'] );
+
+		if ( ! $consent_given ) {
+			$errors[] = 'consent';
+		}
+
 		if ( '' === $date ) {
 			$errors[] = 'date';
 		}
@@ -871,6 +935,7 @@ function seahivez_handle_checkout_actions() {
 		}
 
 		if ( ! empty( $errors ) ) {
+			$customer['consent'] = $consent_given;
 			set_transient( 'seahivez_checkout_form_errors_' . md5( $token ), $errors, 5 * MINUTE_IN_SECONDS );
 			set_transient( 'seahivez_checkout_form_state_' . md5( $token ), $customer, 5 * MINUTE_IN_SECONDS );
 			wp_safe_redirect( seahivez_get_checkout_url() );

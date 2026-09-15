@@ -718,6 +718,14 @@
 		@apply min-h-[220px] sm:min-h-0;
 	}
 
+	.gallery-page__grid {
+		grid-auto-flow: row;
+	}
+
+	.gallery-page__cell {
+		@apply min-h-0;
+	}
+
 	.extras-booking-cta__actions .btn-primary,
 	.extras-booking-cta__actions .btn-outline {
 		@apply w-full sm:w-auto;
@@ -1116,22 +1124,30 @@
 	}
 
 	.contact-form .wpcf7-acceptance .wpcf7-list-item-label,
-	.contact-form .contact-form__consent-label {
+	.contact-form .contact-form__consent-label,
+	.checkout-form .contact-form__consent-label {
 		@apply min-w-0 flex-1 text-sm font-normal leading-relaxed text-gray-600;
 	}
 
-	.contact-form .contact-form__consent {
+	.contact-form .contact-form__consent,
+	.checkout-form .contact-form__consent {
 		@apply flex w-full items-start gap-3;
 	}
 
 	.contact-form .wpcf7-acceptance input[type='checkbox'],
-	.contact-form .contact-form__consent input[type='checkbox'] {
+	.contact-form .contact-form__consent input[type='checkbox'],
+	.checkout-form .contact-form__consent input[type='checkbox'] {
 		@apply mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-navy-900 focus:ring-gold/40;
 	}
 
 	.contact-form .wpcf7-acceptance a,
-	.contact-form .contact-form__consent a {
+	.contact-form .contact-form__consent a,
+	.checkout-form .contact-form__consent a {
 		@apply break-words text-navy-900 underline decoration-gray-300 underline-offset-2 transition-colors hover:text-gold-dark hover:decoration-gold/50;
+	}
+
+	.checkout-form .contact-form__consent.is-invalid {
+		@apply rounded-md border border-red-200 bg-red-50 px-3 py-2;
 	}
 
 	/* Intl phone field (CF7 add-ons) */

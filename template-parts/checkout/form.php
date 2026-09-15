@@ -8,6 +8,7 @@
  */
 
 $booking = ! empty( $args['booking'] ) && is_array( $args['booking'] ) ? $args['booking'] : array();
+$errors  = ! empty( $args['errors'] ) && is_array( $args['errors'] ) ? $args['errors'] : array();
 ?>
 
 <div class="checkout-form">
@@ -61,7 +62,16 @@ $booking = ! empty( $args['booking'] ) && is_array( $args['booking'] ) ? $args['
 		?>
 
 		<div class="checkout-form__actions pt-2">
-			<button type="submit" class="btn-primary checkout-form__submit w-full sm:w-auto" data-checkout-submit disabled>
+			<?php
+			seahivez_render_privacy_consent_field(
+				array(
+					'checked' => ! empty( $args['form_state']['consent'] ),
+					'invalid' => in_array( 'consent', $errors, true ),
+				)
+			);
+			?>
+
+			<button type="submit" class="btn-primary checkout-form__submit mt-5 w-full sm:w-auto" data-checkout-submit disabled>
 				<span><?php esc_html_e( 'Send booking request', 'seahivez-theme' ); ?></span>
 				<?php seahivez_render_link_arrow_icon( 'sm' ); ?>
 			</button>

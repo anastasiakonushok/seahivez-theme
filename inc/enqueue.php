@@ -125,7 +125,8 @@ function seahivez_enqueue_assets()
 					'timeUnset'      => __('Time: not selected yet', 'seahivez-theme'),
 					'chooseTime'     => __('Please choose an available time.', 'seahivez-theme'),
 					'chooseDate'     => __('Please choose an available date.', 'seahivez-theme'),
-					'justBooked'     => __('Sorry, this date or time was just booked. Please select another available option.', 'seahivez-theme'),
+					'justBooked'      => __( 'Sorry, this date or time was just booked. Please select another available option.', 'seahivez-theme' ),
+					'consentRequired' => __( 'Please accept the privacy consent to continue.', 'seahivez-theme' ),
 				),
 			);
 		}
