@@ -121,7 +121,7 @@ function seahivez_get_header_settings() {
 		'logo_dark'  => seahivez_get_acf_image_url( $header['logo_dark'] ?? null, 'full', $defaults['logo_dark'] ),
 		'logo_alt'   => ! empty( $header['logo_alt'] ) ? (string) $header['logo_alt'] : $defaults['logo_alt'],
 		'cta_label'  => $cta['label'],
-		'cta_url'    => $cta['url'],
+		'cta_url'    => seahivez_normalize_booking_cta_url( $cta['url'] ),
 	);
 }
 
@@ -171,7 +171,7 @@ function seahivez_get_footer_settings() {
 		'book_heading'     => ! empty( $footer['book_heading'] ) ? (string) $footer['book_heading'] : $defaults['book_heading'],
 		'book_description' => ! empty( $footer['book_description'] ) ? (string) $footer['book_description'] : $defaults['book_description'],
 		'book_cta_label'   => $book_cta['label'],
-		'book_cta_url'     => $book_cta['url'],
+		'book_cta_url'     => seahivez_normalize_booking_cta_url( $book_cta['url'] ),
 		'copyright'        => ! empty( $footer['copyright'] ) ? (string) $footer['copyright'] : $defaults['copyright'],
 	);
 }
@@ -329,7 +329,7 @@ function seahivez_map_acf_hero_section() {
 		'heading'         => get_sub_field( 'heading' ) ?: $defaults['heading'],
 		'description'     => get_sub_field( 'description' ) ?: $defaults['description'],
 		'primary_label'   => $primary['label'],
-		'primary_url'     => $primary['url'],
+		'primary_url'     => seahivez_normalize_booking_cta_url( $primary['url'] ),
 		'secondary_label' => $secondary['label'],
 		'secondary_url'   => $secondary['url'],
 		'image'           => seahivez_get_acf_image_url( $image, 'seahivez-hero', $defaults['image'] ),
@@ -458,7 +458,7 @@ function seahivez_map_acf_location_cta() {
 		'heading'     => get_sub_field( 'heading' ) ?: $defaults['heading'],
 		'description' => get_sub_field( 'description' ) ?: $defaults['description'],
 		'cta_label'   => $cta['label'],
-		'cta_url'     => $cta['url'],
+		'cta_url'     => seahivez_normalize_booking_cta_url( $cta['url'] ),
 		'location'    => $defaults['location'],
 		'phone'       => $defaults['phone'],
 		'email'       => $defaults['email'],

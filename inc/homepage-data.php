@@ -167,7 +167,7 @@ function seahivez_get_home_experiences() {
 			'price'       => '800',
 			'description' => __( 'Golden hour along the Mallorca coast with refreshments and a relaxed cruise into the evening light.', 'seahivez-theme' ),
 			'image'       => seahivez_get_theme_image_uri( 'assets/images/photo/4.png' ),
-			'url'         => seahivez_get_booking_url(),
+			'url'         => home_url( '/packages/sunset-charter/' ),
 		),
 		array(
 			'duration'    => __( 'Half Day · 4 Hours', 'seahivez-theme' ),
@@ -176,7 +176,7 @@ function seahivez_get_home_experiences() {
 			'price'       => '1500',
 			'description' => __( 'Swim stops, coastal cruising, and time to unwind on deck with space for dining and sun lounging.', 'seahivez-theme' ),
 			'image'       => seahivez_get_theme_image_uri( 'assets/images/photo/1.jpg' ),
-			'url'         => seahivez_get_booking_url(),
+			'url'         => home_url( '/packages/half-day-charter/' ),
 		),
 		array(
 			'duration'    => __( 'Full Day · 8 Hours', 'seahivez-theme' ),
@@ -185,7 +185,7 @@ function seahivez_get_home_experiences() {
 			'price'       => '2000',
 			'description' => __( 'The complete SeaHivez experience — hidden coves, leisurely lunch, water toys, and an unhurried day at sea.', 'seahivez-theme' ),
 			'image'       => seahivez_get_theme_image_uri( 'assets/images/photo/3.jpg' ),
-			'url'         => seahivez_get_booking_url(),
+			'url'         => home_url( '/packages/full-day-charter/' ),
 		),
 	);
 }

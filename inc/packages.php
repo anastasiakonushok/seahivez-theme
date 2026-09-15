@@ -252,7 +252,7 @@ function seahivez_get_package_card_data( $post_id ) {
 		'description' => $short_description,
 		'image'       => $image,
 		'url'         => get_permalink( $post_id ),
-		'booking_url' => $booking['url'],
+		'booking_url' => seahivez_normalize_booking_cta_url( $booking['url'] ),
 	);
 }
 

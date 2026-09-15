@@ -97,11 +97,31 @@ function seahivez_get_asset_version($relative_path)
 }
 
 /**
- * Booking page URL placeholder until ACF/SuperSaaS integration.
+ * Homepage experiences section URL.
+ *
+ * @return string
+ */
+function seahivez_get_experiences_url()
+{
+	return home_url('/#experiences');
+}
+
+/**
+ * Primary booking CTA URL — package selection on the homepage.
  *
  * @return string
  */
 function seahivez_get_booking_url()
+{
+	return seahivez_get_experiences_url();
+}
+
+/**
+ * Legacy booking page URL.
+ *
+ * @return string
+ */
+function seahivez_get_booking_page_url()
 {
 	$booking_page = get_page_by_path('booking');
 
@@ -110,6 +130,29 @@ function seahivez_get_booking_url()
 	}
 
 	return home_url('/booking/');
+}
+
+/**
+ * Normalize legacy booking page links to the homepage experiences section.
+ *
+ * @param string $url Raw CTA URL.
+ * @return string
+ */
+function seahivez_normalize_booking_cta_url( $url )
+{
+	$url = (string) $url;
+
+	if ( '' === $url ) {
+		return $url;
+	}
+
+	$path = wp_parse_url( $url, PHP_URL_PATH );
+
+	if ( is_string( $path ) && '/booking' === untrailingslashit( $path ) ) {
+		return seahivez_get_experiences_url();
+	}
+
+	return $url;
 }
 
 /**
