@@ -13,7 +13,7 @@
 function seahivez_is_availability_rest_request() {
 	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 
-	if ( $uri && preg_match( '#/wp-json/seahivez/v1/availability(?:-month)?(?:/|\?|$)#', $uri ) ) {
+	if ( $uri && preg_match( '#/wp-json/seahivez/v1/(?:availability(?:-month)?|checkout-nonce)(?:/|\?|$)#', $uri ) ) {
 		return true;
 	}
 
@@ -23,7 +23,7 @@ function seahivez_is_availability_rest_request() {
 		$route = (string) $GLOBALS['wp']->query_vars['rest_route'];
 	}
 
-	return (bool) preg_match( '#^/seahivez/v1/availability(?:-month)?(?:/|$)#', $route );
+	return (bool) preg_match( '#^/seahivez/v1/(?:availability(?:-month)?|checkout-nonce)(?:/|$)#', $route );
 }
 
 /**
@@ -100,8 +100,33 @@ function seahivez_register_booking_rest_routes() {
 			),
 		)
 	);
+
+	register_rest_route(
+		'seahivez/v1',
+		'/checkout-nonce',
+		array(
+			'methods'             => 'GET',
+			'callback'            => 'seahivez_rest_get_checkout_nonce',
+			'permission_callback' => '__return_true',
+		)
+	);
 }
 add_action( 'rest_api_init', 'seahivez_register_booking_rest_routes' );
+
+/**
+ * Fresh Book now nonce. Homepage HTML may be cached; this response must not be.
+ *
+ * @return WP_REST_Response
+ */
+function seahivez_rest_get_checkout_nonce() {
+	seahivez_mark_availability_uncacheable();
+
+	return seahivez_rest_nocache_response(
+		array(
+			'nonce' => wp_create_nonce( 'seahivez_checkout_prepare' ),
+		)
+	);
+}
 
 /**
  * Map availability WP_Error to a public REST error.
@@ -228,7 +253,7 @@ add_filter( 'litespeed_control_cacheable', 'seahivez_litespeed_availability_not_
 function seahivez_rest_pre_serve_availability( $served, $result, $request ) {
 	$route = $request instanceof WP_REST_Request ? $request->get_route() : '';
 
-	if ( ! preg_match( '#^/seahivez/v1/availability(?:-month)?(?:/|$)#', (string) $route ) ) {
+	if ( ! preg_match( '#^/seahivez/v1/(?:availability(?:-month)?|checkout-nonce)(?:/|$)#', (string) $route ) ) {
 		return $served;
 	}
 
