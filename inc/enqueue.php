@@ -49,6 +49,7 @@ function seahivez_enqueue_assets()
 			'port'        => seahivez_get_port_location(),
 			'checkoutUrl'      => seahivez_get_checkout_url(),
 			'checkoutNonceUrl' => rest_url( 'seahivez/v1/checkout-nonce' ),
+			'weatherUrl'      => rest_url( 'seahivez/v1/weather' ),
 		);
 
 		if (function_exists('seahivez_is_checkout_page') && seahivez_is_checkout_page()) {

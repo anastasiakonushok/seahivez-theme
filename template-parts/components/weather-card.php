@@ -8,8 +8,14 @@
 $weather = seahivez_get_palma_weather();
 ?>
 
-<div class="weather-card mt-8">
+<div
+	class="weather-card mt-8"
+	data-palma-weather
+	data-weather-url="<?php echo esc_url( rest_url( 'seahivez/v1/weather' ) ); ?>"
+	data-rain-label="<?php echo esc_attr__( 'Rain %d%%', 'seahivez-theme' ); ?>"
+>
 	<p class="weather-card__eyebrow"><?php esc_html_e( 'Palma weather', 'seahivez-theme' ); ?></p>
+	<div data-palma-weather-body>
 
 	<?php if ( is_array( $weather ) && ! empty( $weather['days'] ) ) : ?>
 		<div class="weather-card__grid">
@@ -63,4 +69,5 @@ $weather = seahivez_get_palma_weather();
 	<?php else : ?>
 		<p class="weather-card__unavailable"><?php esc_html_e( 'Weather unavailable', 'seahivez-theme' ); ?></p>
 	<?php endif; ?>
+	</div>
 </div>

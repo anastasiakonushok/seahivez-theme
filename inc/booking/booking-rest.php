@@ -13,7 +13,7 @@
 function seahivez_is_availability_rest_request() {
 	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 
-	if ( $uri && preg_match( '#/wp-json/seahivez/v1/(?:availability(?:-month)?|checkout-nonce)(?:/|\?|$)#', $uri ) ) {
+	if ( $uri && preg_match( '#/wp-json/seahivez/v1/(?:availability(?:-month)?|checkout-nonce|weather)(?:/|\?|$)#', $uri ) ) {
 		return true;
 	}
 
@@ -23,7 +23,7 @@ function seahivez_is_availability_rest_request() {
 		$route = (string) $GLOBALS['wp']->query_vars['rest_route'];
 	}
 
-	return (bool) preg_match( '#^/seahivez/v1/(?:availability(?:-month)?|checkout-nonce)(?:/|$)#', $route );
+	return (bool) preg_match( '#^/seahivez/v1/(?:availability(?:-month)?|checkout-nonce|weather)(?:/|$)#', $route );
 }
 
 /**
@@ -253,7 +253,7 @@ add_filter( 'litespeed_control_cacheable', 'seahivez_litespeed_availability_not_
 function seahivez_rest_pre_serve_availability( $served, $result, $request ) {
 	$route = $request instanceof WP_REST_Request ? $request->get_route() : '';
 
-	if ( ! preg_match( '#^/seahivez/v1/(?:availability(?:-month)?|checkout-nonce)(?:/|$)#', (string) $route ) ) {
+	if ( ! preg_match( '#^/seahivez/v1/(?:availability(?:-month)?|checkout-nonce|weather)(?:/|$)#', (string) $route ) ) {
 		return $served;
 	}
 

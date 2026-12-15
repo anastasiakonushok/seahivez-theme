@@ -39,12 +39,20 @@ function seahivez_get_palma_weather() {
 		return $cached;
 	}
 
+	if ( get_transient( 'seahivez_palma_weather_fail' ) ) {
+		return null;
+	}
+
 	$fresh = seahivez_fetch_palma_weather_forecast();
 
 	if ( is_array( $fresh ) ) {
+		delete_transient( 'seahivez_palma_weather_fail' );
 		set_transient( 'seahivez_palma_weather_3days', $fresh, 20 * MINUTE_IN_SECONDS );
 		return $fresh;
 	}
+
+	// Short pause after a failure so the next page view retries once billing or the API recovers.
+	set_transient( 'seahivez_palma_weather_fail', 1, 2 * MINUTE_IN_SECONDS );
 
 	return null;
 }
@@ -67,9 +75,11 @@ function seahivez_fetch_palma_weather_forecast() {
 	$url = add_query_arg(
 		array(
 			'key'                => $api_key,
-			'location.latitude'  => $location['lat'],
-			'location.longitude' => $location['lng'],
-			'days'               => 3,
+			'location.latitude'  => sprintf( '%.4F', (float) $location['lat'] ),
+			'location.longitude' => sprintf( '%.4F', (float) $location['lng'] ),
+			'days'               => '3',
+			'unitsSystem'        => 'METRIC',
+			'languageCode'       => 'en',
 		),
 		'https://weather.googleapis.com/v1/forecast/days:lookup'
 	);
@@ -92,7 +102,14 @@ function seahivez_fetch_palma_weather_forecast() {
 	$code = (int) wp_remote_retrieve_response_code( $response );
 
 	if ( 200 !== $code ) {
-		seahivez_log_weather_error( 'HTTP ' . $code );
+		$decoded_error = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$google_message = '';
+
+		if ( is_array( $decoded_error ) && ! empty( $decoded_error['error']['message'] ) ) {
+			$google_message = sanitize_text_field( (string) $decoded_error['error']['message'] );
+		}
+
+		seahivez_log_weather_error( 'HTTP ' . $code . ( '' !== $google_message ? ': ' . $google_message : '' ) );
 		return null;
 	}
 
@@ -137,14 +154,20 @@ function seahivez_parse_palma_forecast_day( $day, $index = 0 ) {
 		? $day['daytimeForecast']
 		: array();
 
+	$condition_source = $daytime;
+
+	if ( empty( $condition_source['weatherCondition'] ) && ! empty( $day['weatherCondition'] ) && is_array( $day['weatherCondition'] ) ) {
+		$condition_source = $day;
+	}
+
 	$condition = '';
-	if ( ! empty( $daytime['weatherCondition']['description']['text'] ) ) {
-		$condition = sanitize_text_field( $daytime['weatherCondition']['description']['text'] );
+	if ( ! empty( $condition_source['weatherCondition']['description']['text'] ) ) {
+		$condition = sanitize_text_field( $condition_source['weatherCondition']['description']['text'] );
 	}
 
 	$icon = '';
-	if ( ! empty( $daytime['weatherCondition']['iconBaseUri'] ) ) {
-		$icon = esc_url_raw( $daytime['weatherCondition']['iconBaseUri'] . '.svg' );
+	if ( ! empty( $condition_source['weatherCondition']['iconBaseUri'] ) ) {
+		$icon = esc_url_raw( $condition_source['weatherCondition']['iconBaseUri'] . '.svg' );
 	}
 
 	$max = isset( $day['maxTemperature']['degrees'] )
@@ -203,3 +226,51 @@ function seahivez_format_palma_forecast_day_label( $index, $display_date ) {
 
 	return wp_date( 'D', $timestamp, new DateTimeZone( 'Europe/Madrid' ) );
 }
+
+/**
+ * Public forecast payload for the weather card.
+ *
+ * The homepage HTML may be cached with a stale "Weather unavailable" message.
+ * This route is not cacheable, so the card can recover without a full purge.
+ *
+ * @return WP_REST_Response
+ */
+function seahivez_rest_get_palma_weather() {
+	if ( function_exists( 'seahivez_mark_availability_uncacheable' ) ) {
+		seahivez_mark_availability_uncacheable();
+	}
+
+	$weather = seahivez_get_palma_weather();
+	$payload = array(
+		'days' => array(),
+	);
+
+	if ( is_array( $weather ) && ! empty( $weather['days'] ) ) {
+		$payload['days'] = array_values( $weather['days'] );
+	}
+
+	if ( function_exists( 'seahivez_rest_nocache_response' ) ) {
+		return seahivez_rest_nocache_response( $payload );
+	}
+
+	$response = new WP_REST_Response( $payload, 200 );
+	$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+
+	return $response;
+}
+
+/**
+ * Register the uncached Palma weather route.
+ */
+function seahivez_register_weather_rest_route() {
+	register_rest_route(
+		'seahivez/v1',
+		'/weather',
+		array(
+			'methods'             => 'GET',
+			'callback'            => 'seahivez_rest_get_palma_weather',
+			'permission_callback' => '__return_true',
+		)
+	);
+}
+add_action( 'rest_api_init', 'seahivez_register_weather_rest_route' );
